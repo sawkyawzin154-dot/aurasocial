@@ -201,7 +201,7 @@ export default function App() {
           });
           if (error) throw error;
           setOtpSent(true);
-          notify('6-digit code sent to your email!');
+          notify('Verification code sent to your email!');
         } else {
           const { error } = await supabase.auth.verifyOtp({
             email: email.trim(),
@@ -528,12 +528,12 @@ export default function App() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      maxLength={6}
+                      maxLength={8}
                       required
                       autoFocus
-                      placeholder="Enter 6-digit code"
+                      placeholder="Enter verification code"
                       value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
                       className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/[0.06] border border-amber-500/40 text-center text-lg font-bold tracking-[0.45em] placeholder:tracking-normal placeholder:text-sm placeholder:font-normal placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 transition"
                     />
                   </div>
@@ -570,7 +570,7 @@ export default function App() {
               {authLoading
                 ? 'Please wait...'
                 : authMethod === 'otp'
-                  ? (otpSent ? 'Verify Code & Enter' : 'Send 6-Digit Code')
+                  ? (otpSent ? 'Verify Code & Enter' : 'Send Verification Code')
                   : (authMode === 'login' ? 'Sign In to AuraSocial' : 'Create Account')}
             </button>
 
@@ -579,7 +579,7 @@ export default function App() {
               onClick={() => { setAuthMethod((m) => (m === 'otp' ? 'password' : 'otp')); setOtpSent(false); setOtpCode(''); }}
               className="w-full text-[11px] text-zinc-400 hover:text-amber-400 transition pt-1"
             >
-              {authMethod === 'otp' ? 'Use Password instead' : 'Use 6-Digit Email Code instead'}
+              {authMethod === 'otp' ? 'Use Password instead' : 'Use Email Code instead'}
             </button>
           </form>
         </div>
