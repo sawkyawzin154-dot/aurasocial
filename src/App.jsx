@@ -3,7 +3,7 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, MoreVertical, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
@@ -35,6 +35,9 @@ export default function App() {
   const [displayName, setDisplayName] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [authMethod, setAuthMethod] = useState('otp');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
   const [toast, setToast] = useState('');
 
   const [navTab, setNavTab] = useState('home');
@@ -185,17 +188,43 @@ export default function App() {
     if (!supabase) return;
     setAuthLoading(true);
     try {
-      if (authMode === 'signup') {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { display_name: displayName || 'New Creator', username: email.split('@')[0] } },
-        });
-        if (error) throw error;
-        notify('Account created! Check email or sign in.');
+      if (authMethod === 'otp') {
+        if (!otpSent) {
+          const { error } = await supabase.auth.signInWithOtp({
+            email: email.trim(),
+            options: {
+              shouldCreateUser: true,
+              data: authMode === 'signup'
+                ? { display_name: displayName.trim() || email.split('@')[0], username: email.split('@')[0] }
+                : undefined,
+            },
+          });
+          if (error) throw error;
+          setOtpSent(true);
+          notify('6-digit code sent to your email!');
+        } else {
+          const { error } = await supabase.auth.verifyOtp({
+            email: email.trim(),
+            token: otpCode.trim(),
+            type: 'email',
+          });
+          if (error) throw error;
+          setOtpSent(false);
+          setOtpCode('');
+        }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        if (authMode === 'signup') {
+          const { error } = await supabase.auth.signUp({
+            email: email.trim(),
+            password,
+            options: { data: { display_name: displayName.trim() || 'New Creator', username: email.split('@')[0] } },
+          });
+          if (error) throw error;
+          notify('Account created! Check email or sign in.');
+        } else {
+          const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+          if (error) throw error;
+        }
       }
     } catch (err) {
       notify(err.message);
@@ -436,7 +465,7 @@ export default function App() {
             <div className="grid grid-cols-2 p-1 rounded-2xl bg-black/40 border border-white/5">
               <button
                 type="button"
-                onClick={() => setAuthMode('login')}
+                onClick={() => { setAuthMode('login'); setOtpSent(false); setOtpCode(''); }}
                 className={`py-2 rounded-xl text-xs font-semibold transition ${
                   authMode === 'login'
                     ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md'
@@ -447,7 +476,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setAuthMode('signup')}
+                onClick={() => { setAuthMode('signup'); setOtpSent(false); setOtpCode(''); }}
                 className={`py-2 rounded-xl text-xs font-semibold transition ${
                   authMode === 'signup'
                     ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md'
@@ -459,7 +488,7 @@ export default function App() {
             </div>
 
             <div className="space-y-3 pt-1">
-              {authMode === 'signup' && (
+              {authMode === 'signup' && !otpSent && (
                 <div className="relative">
                   <User className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
@@ -472,36 +501,65 @@ export default function App() {
                 </div>
               )}
 
-              <div className="relative">
-                <Mail className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  placeholder="Email address"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 focus:bg-white/[0.07] transition"
-                />
-              </div>
+              {!otpSent && (
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="Email address"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 focus:bg-white/[0.07] transition"
+                  />
+                </div>
+              )}
 
-              <div className="relative">
-                <Lock className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-11 pr-11 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 focus:bg-white/[0.07] transition"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white transition"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+              {authMethod === 'otp' && otpSent && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
+                    <span>Code sent to <strong className="text-amber-400">{email}</strong></span>
+                    <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="text-zinc-300 underline hover:text-white">
+                      Change
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-amber-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      autoFocus
+                      placeholder="Enter 6-digit code"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/[0.06] border border-amber-500/40 text-center text-lg font-bold tracking-[0.45em] placeholder:tracking-normal placeholder:text-sm placeholder:font-normal placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 transition"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {authMethod === 'password' && (
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-11 pr-11 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 focus:bg-white/[0.07] transition"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white transition"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              )}
             </div>
 
             <button
@@ -509,7 +567,19 @@ export default function App() {
               disabled={authLoading}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-400 text-white font-bold text-sm shadow-[0_8px_25px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
             >
-              {authLoading ? 'Please wait...' : authMode === 'login' ? 'Sign In to AuraSocial' : 'Create Account'}
+              {authLoading
+                ? 'Please wait...'
+                : authMethod === 'otp'
+                  ? (otpSent ? 'Verify Code & Enter' : 'Send 6-Digit Code')
+                  : (authMode === 'login' ? 'Sign In to AuraSocial' : 'Create Account')}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setAuthMethod((m) => (m === 'otp' ? 'password' : 'otp')); setOtpSent(false); setOtpCode(''); }}
+              className="w-full text-[11px] text-zinc-400 hover:text-amber-400 transition pt-1"
+            >
+              {authMethod === 'otp' ? 'Use Password instead' : 'Use 6-Digit Email Code instead'}
             </button>
           </form>
         </div>
