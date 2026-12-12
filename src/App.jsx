@@ -1,13 +1,142 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
-  MessageCircle, Send, Bookmark, MoreVertical, Image as ImageIcon,
+  MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
 const isVideoUrl = (url = '') => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
+
+const TEXT = {
+  en: {
+    tagline: 'Share moments, Reels & Stories in style',
+    signIn: 'Sign In',
+    signUp: 'Sign Up',
+    displayName: 'Display Name',
+    email: 'Email address',
+    password: 'Password',
+    sendCode: 'Send Verification Code',
+    verifyCode: 'Verify Code & Enter',
+    signInBtn: 'Sign In to AuraSocial',
+    createAcc: 'Create Account',
+    usePwd: 'Use Password instead',
+    useCode: 'Use Email Code instead',
+    enterCode: 'Enter verification code',
+    codeSentTo: 'Code sent to',
+    change: 'Change',
+    feed: 'Feed',
+    following: 'Following',
+    reels: 'Reels',
+    home: 'Home',
+    friends: 'Friends',
+    inbox: 'Inbox',
+    profile: 'Profile',
+    addStory: 'Add Story',
+    noPosts: 'No posts yet. Tap the glowing + button below to create your first post!',
+    noReels: 'No reels yet. Tap + to post one!',
+    friendsTitle: 'Friends & Creators',
+    searchCreators: 'Search creators...',
+    chat: 'Chat',
+    follow: 'Follow',
+    followingBtn: 'Following',
+    dmTitle: 'Direct Messages',
+    noUsers: 'No other users yet. Share your link to chat with friends!',
+    tapChat: 'Tap to start chatting...',
+    msgPlaceholder: 'Message...',
+    send: 'Send',
+    edit: 'Edit',
+    posts: 'Posts',
+    saved: 'Saved',
+    noBio: 'No bio yet.',
+    createTitle: 'Create Post / Reel',
+    captionPlaceholder: 'Write a caption...',
+    photo: 'Photo',
+    reel: 'Reel',
+    publish: 'Publish',
+    uploading: 'Uploading...',
+    addStoryTitle: 'Add 24h Story',
+    storyCaption: 'Story caption...',
+    shareStory: 'Share Story',
+    comments: 'Comments',
+    writeComment: 'Write a comment...',
+    editProfile: 'Edit Profile',
+    profilePhoto: 'Profile Photo',
+    coverPhoto: 'Cover Photo',
+    save: 'Save',
+    saving: 'Saving...',
+    notifications: 'Notifications',
+    noNotifs: 'No notifications yet. When someone likes, comments, or follows you, it will appear here!',
+    likedYourPost: 'liked your post',
+    commented: 'commented:',
+    followedYou: 'started following you',
+    pleaseWait: 'Please wait...',
+  },
+  my: {
+    tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
+    signIn: 'ဝင်မည် (Sign In)',
+    signUp: 'အကောင့်သစ် (Sign Up)',
+    displayName: 'နာမည် (Display Name)',
+    email: 'Email လိပ်စာ',
+    password: 'စကားဝှက် (Password)',
+    sendCode: 'Code ပို့မည်',
+    verifyCode: 'Code စစ်ပြီး ဝင်မည်',
+    signInBtn: 'AuraSocial ထဲ ဝင်မည်',
+    createAcc: 'အကောင့်သစ် ဖွင့်မည်',
+    usePwd: 'Password ဖြင့် ဝင်မည်',
+    useCode: 'Email Code ဖြင့် ဝင်မည်',
+    enterCode: 'Code နံပါတ် ရိုက်ထည့်ပါ',
+    codeSentTo: 'Code ပို့ထားသော Email:',
+    change: 'ပြောင်းမည်',
+    feed: 'Feed',
+    following: 'Following',
+    reels: 'Reels',
+    home: 'ပင်မ',
+    friends: 'သူငယ်ချင်း',
+    inbox: 'စကားပြော',
+    profile: 'ပရိုဖိုင်',
+    addStory: 'Story တင်',
+    noPosts: 'Post မရှိသေးပါ။ အောက်ခြေက + ခလုတ်ကို နှိပ်ပြီး စတင်တင်လိုက်ပါ!',
+    noReels: 'Reel မရှိသေးပါ။ + ခလုတ်နှိပ်ပြီး တင်ကြည့်ပါ!',
+    friendsTitle: 'သူငယ်ချင်းများ',
+    searchCreators: 'နာမည် ရိုက်ရှာပါ...',
+    chat: 'စာပို့',
+    follow: 'Follow',
+    followingBtn: 'Following',
+    dmTitle: 'စကားပြောခန်း (Inbox)',
+    noUsers: 'တခြားသူ မရှိသေးပါ။ သူငယ်ချင်းတွေကို Link ပို့ပြီး ဖိတ်ခေါ်လိုက်ပါ!',
+    tapChat: 'နှိပ်ပြီး စကားစပြောပါ...',
+    msgPlaceholder: 'စာရိုက်ပါ...',
+    send: 'ပို့မည်',
+    edit: 'ပြင်မည်',
+    posts: 'Post များ',
+    saved: 'သိမ်းထား',
+    noBio: 'Bio မထည့်ရသေးပါ။',
+    createTitle: 'Post / Reel တင်မည်',
+    captionPlaceholder: 'စာသား ရေးပါ...',
+    photo: 'ဓာတ်ပုံ',
+    reel: 'Reel ဗီဒီယို',
+    publish: 'တင်မည်',
+    uploading: 'တင်နေသည်...',
+    addStoryTitle: '24h Story တင်မည်',
+    storyCaption: 'Story စာသား...',
+    shareStory: 'Story တင်မည်',
+    comments: 'မှတ်ချက်များ',
+    writeComment: 'မှတ်ချက် ရေးပါ...',
+    editProfile: 'ပရိုဖိုင် ပြင်မည်',
+    profilePhoto: 'ပရိုဖိုင်ပုံ',
+    coverPhoto: 'ကာဗာပုံ',
+    save: 'သိမ်းမည်',
+    saving: 'သိမ်းနေသည်...',
+    notifications: 'အသိပေးချက်များ',
+    noNotifs: 'အသိပေးချက် မရှိသေးပါ။ Like၊ Comment သို့ Follow လုပ်သူရှိရင် ဒီမှာ ပေါ်လာပါမယ်!',
+    likedYourPost: 'က သင့် Post ကို Like ပေးခဲ့သည်',
+    commented: 'မှတ်ချက်ရေးသည်:',
+    followedYou: 'က သင့်ကို Follow လုပ်ခဲ့သည်',
+    pleaseWait: 'ခဏစောင့်ပါ...',
+  },
+};
 
 function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs' }) {
   if (profile?.avatar_url) {
@@ -27,6 +156,14 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs' }) {
 }
 
 export default function App() {
+  const [lang, setLang] = useState(() => localStorage.getItem('aura_lang') || 'my');
+  const t = TEXT[lang] || TEXT.en;
+  const toggleLang = () => {
+    const next = lang === 'my' ? 'en' : 'my';
+    setLang(next);
+    localStorage.setItem('aura_lang', next);
+  };
+
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [authMode, setAuthMode] = useState('login');
@@ -48,7 +185,11 @@ export default function App() {
   const [stories, setStories] = useState([]);
   const [creators, setCreators] = useState([]);
   const [followingIds, setFollowingIds] = useState(new Set());
+  const [notifications, setNotifications] = useState([]);
   const [activeReelIdx, setActiveReelIdx] = useState(0);
+
+  // Viewing another creator's profile
+  const [viewingUser, setViewingUser] = useState(null);
 
   // Create Post / Story Modals
   const [createOpen, setCreateOpen] = useState(false);
@@ -67,7 +208,7 @@ export default function App() {
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState('');
 
-  // Edit Profile (Name, Bio, Avatar, Cover)
+  // Edit Profile
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -79,6 +220,8 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [activeChatUser, setActiveChatUser] = useState(null);
   const [chatInput, setChatInput] = useState('');
+  const [sendingPhoto, setSendingPhoto] = useState(false);
+  const chatPhotoRef = useRef(null);
 
   // Search
   const [friendSearch, setFriendSearch] = useState('');
@@ -117,25 +260,32 @@ export default function App() {
     const [
       { data: allProfiles },
       { data: followRows },
+      { data: followerRows },
       { data: postRows },
       { data: storyRows },
       { data: msgRows }
     ] = await Promise.all([
-      supabase.from('profiles').select('*').neq('id', userId).limit(30),
+      supabase.from('profiles').select('*').neq('id', userId).limit(50),
       supabase.from('follows').select('following_id').eq('follower_id', userId),
+      supabase
+        .from('follows')
+        .select('created_at, profiles:follower_id (id, username, display_name, avatar_url)')
+        .eq('following_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(20),
       supabase
         .from('posts')
         .select(`
           *,
-          profiles:user_id (id, username, display_name, avatar_url, verified),
-          likes (user_id),
+          profiles:user_id (id, username, display_name, avatar_url, cover_url, bio, verified),
+          likes (user_id, created_at, profiles:user_id (id, username, display_name, avatar_url)),
           bookmarks (user_id),
-          comments (id)
+          comments (id, body, created_at, user_id, profiles:user_id (id, username, display_name, avatar_url))
         `)
         .order('created_at', { ascending: false }),
       supabase
         .from('stories')
-        .select('*, profiles:user_id (id, username, display_name, avatar_url)')
+        .select('*, profiles:user_id (id, username, display_name, avatar_url, cover_url, bio)')
         .gt('expires_at', new Date().toISOString())
         .order('created_at', { ascending: false }),
       supabase
@@ -150,6 +300,7 @@ export default function App() {
     if (followRows) setFollowingIds(new Set(followRows.map((f) => f.following_id)));
     if (storyRows) setStories(storyRows);
     if (msgRows) setMessages(msgRows);
+
     if (postRows) {
       setPosts(
         postRows.map((p) => ({
@@ -160,6 +311,50 @@ export default function App() {
           commentCount: p.comments?.length || 0,
         }))
       );
+
+      // Build Notifications from likes, comments on my posts + new followers
+      const notifs = [];
+      postRows
+        .filter((p) => p.user_id === userId)
+        .forEach((p) => {
+          (p.likes || []).forEach((l) => {
+            if (l.user_id !== userId) {
+              notifs.push({
+                id: `like_${p.id}_${l.user_id}`,
+                kind: 'like',
+                actor: l.profiles,
+                post: p,
+                created_at: l.created_at || p.created_at,
+              });
+            }
+          });
+          (p.comments || []).forEach((c) => {
+            if (c.user_id !== userId) {
+              notifs.push({
+                id: `cmt_${c.id}`,
+                kind: 'comment',
+                actor: c.profiles,
+                body: c.body,
+                post: p,
+                created_at: c.created_at,
+              });
+            }
+          });
+        });
+
+      (followerRows || []).forEach((f) => {
+        if (f.profiles) {
+          notifs.push({
+            id: `fol_${f.profiles.id}`,
+            kind: 'follow',
+            actor: f.profiles,
+            created_at: f.created_at,
+          });
+        }
+      });
+
+      notifs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      setNotifications(notifs.slice(0, 40));
     }
   }, []);
 
@@ -176,11 +371,29 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, [fetchData]);
 
-  // Poll messages every 5s when on Inbox
+  // Realtime Direct Messages + lightweight fallback polling
   useEffect(() => {
-    if (!session?.user || navTab !== 'inbox') return;
-    const timer = setInterval(() => fetchData(session.user.id), 5000);
-    return () => clearInterval(timer);
+    if (!supabase || !session?.user) return;
+    const userId = session.user.id;
+    const channel = supabase
+      .channel('realtime-messages')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages' },
+        (payload) => {
+          const m = payload.new;
+          if (m.sender_id === userId || m.receiver_id === userId) {
+            setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+          }
+        }
+      )
+      .subscribe();
+
+    const timer = navTab === 'inbox' ? setInterval(() => fetchData(userId), 10000) : null;
+    return () => {
+      supabase.removeChannel(channel);
+      if (timer) clearInterval(timer);
+    };
   }, [navTab, session, fetchData]);
 
   const handleAuth = async (e) => {
@@ -381,12 +594,23 @@ export default function App() {
     fetchData(session.user.id);
   };
 
+  const openCreatorProfile = (targetProfile) => {
+    if (!targetProfile) return;
+    if (targetProfile.id === session?.user?.id) {
+      setViewingUser(null);
+      setNavTab('profile');
+      return;
+    }
+    const full = creators.find((c) => c.id === targetProfile.id) || targetProfile;
+    setViewingUser(full);
+  };
+
   const openComments = async (postId) => {
     setCommentPostId(postId);
     if (!supabase) return;
     const { data } = await supabase
       .from('comments')
-      .select('*, profiles:user_id (display_name, username)')
+      .select('*, profiles:user_id (id, display_name, username, avatar_url)')
       .eq('post_id', postId)
       .order('created_at', { ascending: true });
     setComments(data || []);
@@ -420,6 +644,27 @@ export default function App() {
     fetchData(session.user.id);
   };
 
+  const sendChatPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !supabase || !session?.user || !activeChatUser) return;
+    setSendingPhoto(true);
+    try {
+      const publicUrl = await uploadMedia(file, 'chat');
+      const { error } = await supabase.from('messages').insert({
+        sender_id: session.user.id,
+        receiver_id: activeChatUser.id,
+        body: `[img]${publicUrl}`,
+      });
+      if (error) throw error;
+      fetchData(session.user.id);
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setSendingPhoto(false);
+      e.target.value = '';
+    }
+  };
+
   if (!isSupabaseConfigured) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 ambient-bg">
@@ -434,9 +679,17 @@ export default function App() {
   if (!session) {
     return (
       <div className="min-h-screen relative overflow-hidden flex items-center justify-center p-4 bg-[#09090b] text-zinc-100">
-        {/* Ambient Glowing Orbs */}
         <div className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-amber-500/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-orange-600/20 blur-3xl" />
+
+        <button
+          type="button"
+          onClick={toggleLang}
+          className="fixed top-4 right-4 z-50 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold flex items-center gap-1.5 hover:bg-white/15 transition"
+        >
+          <Globe className="w-3.5 h-3.5 text-amber-400" />
+          <span>{lang === 'my' ? 'မြန်မာ' : 'EN'}</span>
+        </button>
 
         {toast && (
           <div className="fixed top-5 px-4 py-2 rounded-full bg-zinc-800/95 border border-white/15 text-xs font-semibold z-50 shadow-xl">
@@ -445,7 +698,6 @@ export default function App() {
         )}
 
         <div className="relative z-10 w-full max-w-[390px]">
-          {/* Brand Header */}
           <div className="text-center mb-6 space-y-2">
             <div className="w-16 h-16 rounded-[22px] bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300 mx-auto flex items-center justify-center shadow-[0_0_35px_rgba(245,158,11,0.45)] ring-1 ring-white/20">
               <Sparkles className="w-7 h-7 text-white" />
@@ -453,15 +705,13 @@ export default function App() {
             <h1 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-amber-100 to-amber-400 bg-clip-text text-transparent">
               AuraSocial
             </h1>
-            <p className="text-xs text-zinc-400">Share moments, Reels &amp; Stories in style</p>
+            <p className="text-xs text-zinc-400">{t.tagline}</p>
           </div>
 
-          {/* Glassmorphic Card */}
           <form
             onSubmit={handleAuth}
             className="rounded-[32px] bg-zinc-900/75 backdrop-blur-2xl border border-white/10 p-6 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
           >
-            {/* Segmented Mode Switcher */}
             <div className="grid grid-cols-2 p-1 rounded-2xl bg-black/40 border border-white/5">
               <button
                 type="button"
@@ -472,7 +722,7 @@ export default function App() {
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                Sign In
+                {t.signIn}
               </button>
               <button
                 type="button"
@@ -483,7 +733,7 @@ export default function App() {
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                Sign Up
+                {t.signUp}
               </button>
             </div>
 
@@ -493,7 +743,7 @@ export default function App() {
                   <User className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="Display Name"
+                    placeholder={t.displayName}
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 focus:bg-white/[0.07] transition"
@@ -507,7 +757,7 @@ export default function App() {
                   <input
                     type="email"
                     required
-                    placeholder="Email address"
+                    placeholder={t.email}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 focus:bg-white/[0.07] transition"
@@ -518,9 +768,9 @@ export default function App() {
               {authMethod === 'otp' && otpSent && (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
-                    <span>Code sent to <strong className="text-amber-400">{email}</strong></span>
-                    <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="text-zinc-300 underline hover:text-white">
-                      Change
+                    <span className="truncate">{t.codeSentTo} <strong className="text-amber-400">{email}</strong></span>
+                    <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="text-zinc-300 underline hover:text-white shrink-0 ml-2">
+                      {t.change}
                     </button>
                   </div>
                   <div className="relative">
@@ -531,7 +781,7 @@ export default function App() {
                       maxLength={8}
                       required
                       autoFocus
-                      placeholder="Enter verification code"
+                      placeholder={t.enterCode}
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
                       className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/[0.06] border border-amber-500/40 text-center text-lg font-bold tracking-[0.45em] placeholder:tracking-normal placeholder:text-sm placeholder:font-normal placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 transition"
@@ -546,7 +796,7 @@ export default function App() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    placeholder="Password"
+                    placeholder={t.password}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-11 pr-11 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400 focus:bg-white/[0.07] transition"
@@ -568,10 +818,10 @@ export default function App() {
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-400 text-white font-bold text-sm shadow-[0_8px_25px_rgba(245,158,11,0.35)] hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
             >
               {authLoading
-                ? 'Please wait...'
+                ? t.pleaseWait
                 : authMethod === 'otp'
-                  ? (otpSent ? 'Verify Code & Enter' : 'Send Verification Code')
-                  : (authMode === 'login' ? 'Sign In to AuraSocial' : 'Create Account')}
+                  ? (otpSent ? t.verifyCode : t.sendCode)
+                  : (authMode === 'login' ? t.signInBtn : t.createAcc)}
             </button>
 
             <button
@@ -579,7 +829,7 @@ export default function App() {
               onClick={() => { setAuthMethod((m) => (m === 'otp' ? 'password' : 'otp')); setOtpSent(false); setOtpCode(''); }}
               className="w-full text-[11px] text-zinc-400 hover:text-amber-400 transition pt-1"
             >
-              {authMethod === 'otp' ? 'Use Password instead' : 'Use Email Code instead'}
+              {authMethod === 'otp' ? t.usePwd : t.useCode}
             </button>
           </form>
         </div>
@@ -603,19 +853,27 @@ export default function App() {
         {navTab === 'home' && (
           <section className="relative">
             <header className="sticky top-0 z-30 px-4 pt-4 pb-2 flex items-center justify-between bg-[#09090b]/80 backdrop-blur-md">
-              <div className="flex items-center gap-5">
-                {['feed', 'following', 'reels'].map((sub) => (
-                  <button key={sub} onClick={() => setHomeSub(sub)} className={`relative pb-2 text-sm font-semibold capitalize ${homeSub === sub ? 'text-white' : 'text-zinc-400'}`}>
-                    {sub}
-                    {homeSub === sub && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-white" />}
+              <div className="flex items-center gap-4">
+                {[
+                  { id: 'feed', label: t.feed },
+                  { id: 'following', label: t.following },
+                  { id: 'reels', label: t.reels },
+                ].map(({ id, label }) => (
+                  <button key={id} onClick={() => setHomeSub(id)} className={`relative pb-2 text-sm font-semibold ${homeSub === id ? 'text-white' : 'text-zinc-400'}`}>
+                    {label}
+                    {homeSub === id && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-white" />}
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-2">
-                <button onClick={() => setNavTab('friends')} className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center"><Search className="w-4 h-4" /></button>
-                <button onClick={() => setNavTab('inbox')} className="relative w-9 h-9 rounded-full bg-white/10 flex items-center justify-center">
+              <div className="flex items-center gap-1.5">
+                <button onClick={toggleLang} title="Switch Language" className="px-2.5 h-8 rounded-full bg-white/10 text-[11px] font-semibold flex items-center gap-1 hover:bg-white/15">
+                  <Globe className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{lang === 'my' ? 'MY' : 'EN'}</span>
+                </button>
+                <button onClick={() => setNavTab('friends')} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"><Search className="w-4 h-4" /></button>
+                <button onClick={() => setNavTab('notifications')} className="relative w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
                   <Bell className="w-4 h-4" />
-                  {unreadMsgs > 0 && <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-rose-500" />}
+                  {notifications.length > 0 && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400" />}
                 </button>
               </div>
             </header>
@@ -635,7 +893,9 @@ export default function App() {
                       <button onClick={() => setActiveReelIdx((i) => (i + 1) % reels.length)} className="w-8 h-8 rounded-full bg-black/40 flex items-center justify-center"><ChevronDown className="w-4 h-4" /></button>
                     </div>
                     <div className="absolute right-3.5 bottom-6 flex flex-col items-center gap-4">
-                      <Avatar profile={currentReel.profiles} size="w-10 h-10" />
+                      <button onClick={() => openCreatorProfile(currentReel.profiles)}>
+                        <Avatar profile={currentReel.profiles} size="w-10 h-10 ring-2 ring-amber-400/60" />
+                      </button>
                       <button onClick={() => toggleLike(currentReel)} className="flex flex-col items-center text-xs">
                         <Heart className={`w-6 h-6 ${currentReel.likedByMe ? 'fill-rose-500 text-rose-500' : ''}`} />
                         <span>{currentReel.likeCount}</span>
@@ -654,13 +914,15 @@ export default function App() {
                       )}
                     </div>
                     <div className="absolute bottom-6 left-4 right-16 space-y-1">
-                      <p className="text-sm font-bold">{currentReel.profiles?.display_name}</p>
+                      <button onClick={() => openCreatorProfile(currentReel.profiles)} className="text-sm font-bold hover:text-amber-300 transition">
+                        {currentReel.profiles?.display_name}
+                      </button>
                       <p className="text-xs text-zinc-200">{currentReel.caption}</p>
                       <div className="flex items-center gap-1.5 text-[11px] text-zinc-300"><Music className="w-3.5 h-3.5" /><span>Original Audio</span></div>
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-3xl bg-white/5 p-10 text-center text-xs text-zinc-400">No reels yet. Tap + to post one!</div>
+                  <div className="rounded-3xl bg-white/5 p-10 text-center text-xs text-zinc-400">{t.noReels}</div>
                 )}
               </div>
             ) : (
@@ -671,7 +933,7 @@ export default function App() {
                     <div className="w-14 h-14 rounded-full bg-white/5 border border-white/20 flex items-center justify-center text-white hover:bg-white/10 transition">
                       <Plus className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] text-zinc-400 font-medium">Add Story</span>
+                    <span className="text-[11px] text-zinc-400 font-medium">{t.addStory}</span>
                   </button>
                   {stories.map((s) => (
                     <button key={s.id} onClick={() => setActiveStory(s)} className="flex flex-col items-center gap-1.5 shrink-0">
@@ -688,7 +950,7 @@ export default function App() {
                 {/* Feed Posts */}
                 {visiblePosts.length === 0 ? (
                   <div className="rounded-3xl bg-white/5 border border-white/10 p-10 text-center text-xs text-zinc-400">
-                    No posts yet. Tap the glowing + button below to create your first post!
+                    {t.noPosts}
                   </div>
                 ) : (
                   visiblePosts.map((p) => (
@@ -699,13 +961,16 @@ export default function App() {
                         <img src={p.media_url} alt="" className="w-full h-[380px] object-cover" />
                       )}
                       <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/85 pointer-events-none" />
-                      <div className="absolute top-3.5 left-3.5 bg-black/45 backdrop-blur-md border border-white/10 rounded-full pl-1.5 pr-3.5 py-1.5 flex items-center gap-2">
+                      <button
+                        onClick={() => openCreatorProfile(p.profiles)}
+                        className="absolute top-3.5 left-3.5 bg-black/45 backdrop-blur-md border border-white/10 rounded-full pl-1.5 pr-3.5 py-1.5 flex items-center gap-2 text-left hover:bg-black/65 transition"
+                      >
                         <Avatar profile={p.profiles} size="w-8 h-8" />
                         <div>
                           <p className="text-xs font-semibold">{p.profiles?.display_name || 'Creator'}</p>
                           <p className="text-[10px] text-zinc-300">@{p.profiles?.username}</p>
                         </div>
-                      </div>
+                      </button>
                       <div className="absolute top-3.5 right-3.5 flex items-center gap-2">
                         {p.user_id === session.user.id && (
                           <button onClick={() => deletePost(p)} title="Delete Post" className="w-9 h-9 rounded-full bg-rose-500/80 backdrop-blur-md flex items-center justify-center text-white hover:bg-rose-600 transition">
@@ -725,7 +990,7 @@ export default function App() {
                           <MessageCircle className="w-5 h-5" />
                           <span>{p.commentCount}</span>
                         </button>
-                        <button onClick={() => notify('Link copied!')} className="flex flex-col items-center text-[11px] font-semibold">
+                        <button onClick={() => { navigator.clipboard?.writeText(window.location.href); notify('Link copied!'); }} className="flex flex-col items-center text-[11px] font-semibold">
                           <Send className="w-4 h-4" />
                         </button>
                       </div>
@@ -740,12 +1005,47 @@ export default function App() {
           </section>
         )}
 
+        {navTab === 'notifications' && (
+          <section className="px-4 pt-5 space-y-4">
+            <div className="flex items-center gap-3">
+              <button onClick={() => setNavTab('home')} className="p-2 rounded-full bg-white/10"><ArrowLeft className="w-4 h-4" /></button>
+              <h2 className="text-lg font-bold">{t.notifications}</h2>
+            </div>
+            {notifications.length === 0 ? (
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center text-xs text-zinc-400">{t.noNotifs}</div>
+            ) : (
+              <div className="space-y-2.5">
+                {notifications.map((n) => (
+                  <button
+                    key={n.id}
+                    onClick={() => openCreatorProfile(n.actor)}
+                    className="w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition"
+                  >
+                    <Avatar profile={n.actor} size="w-10 h-10" />
+                    <div className="min-w-0 flex-1 text-xs">
+                      <span className="font-bold text-amber-400">{n.actor?.display_name || 'Someone'} </span>
+                      <span className="text-zinc-200">
+                        {n.kind === 'like' && t.likedYourPost}
+                        {n.kind === 'comment' && `${t.commented} "${n.body}"`}
+                        {n.kind === 'follow' && t.followedYou}
+                      </span>
+                    </div>
+                    {n.post?.media_url && !isVideoUrl(n.post.media_url) && (
+                      <img src={n.post.media_url} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {navTab === 'friends' && (
           <section className="px-4 pt-5 space-y-4">
-            <h2 className="text-lg font-bold">Friends &amp; Creators</h2>
+            <h2 className="text-lg font-bold">{t.friendsTitle}</h2>
             <input
               type="text"
-              placeholder="Search creators..."
+              placeholder={t.searchCreators}
               value={friendSearch}
               onChange={(e) => setFriendSearch(e.target.value)}
               className="w-full px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-amber-400"
@@ -756,25 +1056,25 @@ export default function App() {
                 const isFol = followingIds.has(c.id);
                 return (
                   <div key={c.id} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-white/5 border border-white/10">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <button onClick={() => openCreatorProfile(c)} className="flex items-center gap-3 min-w-0 text-left">
                       <Avatar profile={c} size="w-10 h-10" />
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate">{c.display_name}</p>
                         <p className="text-xs text-zinc-400 truncate">@{c.username}</p>
                       </div>
-                    </div>
+                    </button>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => { setActiveChatUser(c); setNavTab('inbox'); }}
                         className="px-3 py-1.5 rounded-full bg-white/10 text-xs font-semibold hover:bg-white/20"
                       >
-                        Chat
+                        {t.chat}
                       </button>
                       <button
                         onClick={() => toggleFollow(c.id)}
                         className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${isFol ? 'bg-white/10 text-zinc-200' : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'}`}
                       >
-                        {isFol ? 'Following' : 'Follow'}
+                        {isFol ? t.followingBtn : t.follow}
                       </button>
                     </div>
                   </div>
@@ -789,53 +1089,73 @@ export default function App() {
               <div className="flex flex-col h-[calc(100vh-120px)]">
                 <div className="flex items-center gap-3 pb-3 border-b border-white/10">
                   <button onClick={() => setActiveChatUser(null)} className="p-2 rounded-full bg-white/10"><ArrowLeft className="w-4 h-4" /></button>
-                  <Avatar profile={activeChatUser} size="w-9 h-9" />
-                  <div>
-                    <p className="text-sm font-bold">{activeChatUser.display_name}</p>
-                    <p className="text-[11px] text-zinc-400">@{activeChatUser.username}</p>
-                  </div>
+                  <button onClick={() => openCreatorProfile(activeChatUser)} className="flex items-center gap-2.5 text-left">
+                    <Avatar profile={activeChatUser} size="w-9 h-9" />
+                    <div>
+                      <p className="text-sm font-bold">{activeChatUser.display_name}</p>
+                      <p className="text-[11px] text-zinc-400">@{activeChatUser.username}</p>
+                    </div>
+                  </button>
                 </div>
                 <div className="flex-1 overflow-y-auto py-4 space-y-2.5">
                   {messages
                     .filter((m) => (m.sender_id === session.user.id && m.receiver_id === activeChatUser.id) || (m.sender_id === activeChatUser.id && m.receiver_id === session.user.id))
                     .map((m) => {
                       const mine = m.sender_id === session.user.id;
+                      const isImg = m.body?.startsWith('[img]');
                       return (
                         <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
-                            {m.body}
-                          </div>
+                          {isImg ? (
+                            <a href={m.body.slice(5)} target="_blank" rel="noreferrer" className="max-w-[70%] rounded-2xl overflow-hidden border border-white/15">
+                              <img src={m.body.slice(5)} alt="" className="max-h-60 object-cover" />
+                            </a>
+                          ) : (
+                            <div className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                              {m.body}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
                 </div>
-                <div className="flex gap-2 pt-2 border-t border-white/10">
+                <div className="flex items-center gap-2 pt-2 border-t border-white/10">
+                  <input ref={chatPhotoRef} type="file" accept="image/*" onChange={sendChatPhoto} className="hidden" />
+                  <button
+                    type="button"
+                    disabled={sendingPhoto}
+                    onClick={() => chatPhotoRef.current?.click()}
+                    className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-amber-400 shrink-0"
+                    title="Send Photo"
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                  </button>
                   <input
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && sendDirectMessage()}
-                    placeholder="Message..."
+                    placeholder={sendingPhoto ? t.uploading : t.msgPlaceholder}
                     className="flex-1 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-amber-400"
                   />
-                  <button onClick={sendDirectMessage} className="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs font-semibold">Send</button>
+                  <button onClick={sendDirectMessage} className="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs font-semibold shrink-0">{t.send}</button>
                 </div>
               </div>
             ) : (
               <>
-                <h2 className="text-lg font-bold">Direct Messages</h2>
+                <h2 className="text-lg font-bold">{t.dmTitle}</h2>
                 {creators.length === 0 ? (
-                  <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center text-xs text-zinc-400">No other users yet. Share your link to chat with friends!</div>
+                  <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center text-xs text-zinc-400">{t.noUsers}</div>
                 ) : (
                   <div className="space-y-2.5">
                     {creators.map((c) => {
                       const thread = messages.filter((m) => (m.sender_id === session.user.id && m.receiver_id === c.id) || (m.sender_id === c.id && m.receiver_id === session.user.id));
                       const lastMsg = thread[thread.length - 1];
+                      const preview = lastMsg ? (lastMsg.body?.startsWith('[img]') ? '📷 Photo' : lastMsg.body) : t.tapChat;
                       return (
                         <button key={c.id} onClick={() => setActiveChatUser(c)} className="w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
                           <Avatar profile={c} size="w-11 h-11" />
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold truncate">{c.display_name}</p>
-                            <p className="text-xs text-zinc-400 truncate">{lastMsg ? lastMsg.body : 'Tap to start chatting...'}</p>
+                            <p className="text-xs text-zinc-400 truncate">{preview}</p>
                           </div>
                         </button>
                       );
@@ -870,15 +1190,15 @@ export default function App() {
                   }}
                   className="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px]"
                 >
-                  Edit
+                  {t.edit}
                 </button>
               </div>
-              <p className="text-xs text-zinc-400 mt-1">{profile?.bio || 'No bio yet.'}</p>
+              <p className="text-xs text-zinc-400 mt-1">{profile?.bio || t.noBio}</p>
 
               <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-                <div><p className="text-sm font-bold">{followingIds.size}</p><p className="text-[11px] text-zinc-500">Following</p></div>
-                <div><p className="text-sm font-bold">{posts.filter((p) => p.user_id === session.user.id).length}</p><p className="text-[11px] text-zinc-500">Posts</p></div>
-                <div><p className="text-sm font-bold">{posts.filter((p) => p.savedByMe).length}</p><p className="text-[11px] text-zinc-500">Saved</p></div>
+                <div><p className="text-sm font-bold">{followingIds.size}</p><p className="text-[11px] text-zinc-500">{t.following}</p></div>
+                <div><p className="text-sm font-bold">{posts.filter((p) => p.user_id === session.user.id).length}</p><p className="text-[11px] text-zinc-500">{t.posts}</p></div>
+                <div><p className="text-sm font-bold">{posts.filter((p) => p.savedByMe).length}</p><p className="text-[11px] text-zinc-500">{t.saved}</p></div>
               </div>
 
               <div className="mt-5 flex justify-around border-b border-white/10 pb-2">
@@ -936,12 +1256,12 @@ export default function App() {
         <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-40">
           <div className="bg-[#121215]/95 backdrop-blur-xl border-t border-white/10 rounded-t-[28px] px-4 h-[68px] flex items-center justify-between">
             {[
-              { id: 'home', label: 'Home', Icon: Home },
-              { id: 'friends', label: 'Friends', Icon: Users },
+              { id: 'home', label: t.home, Icon: Home },
+              { id: 'friends', label: t.friends, Icon: Users },
             ].map(({ id, label, Icon }) => (
               <button key={id} onClick={() => setNavTab(id)} className={`flex flex-col items-center gap-1 w-14 text-[11px] ${navTab === id ? 'text-white' : 'text-zinc-500'}`}>
                 <Icon className="w-5 h-5" />
-                <span>{label}</span>
+                <span className="truncate max-w-[56px]">{label}</span>
               </button>
             ))}
 
@@ -952,12 +1272,12 @@ export default function App() {
             </div>
 
             {[
-              { id: 'inbox', label: 'Inbox', Icon: MessageSquare },
-              { id: 'profile', label: 'Profile', Icon: User },
+              { id: 'inbox', label: t.inbox, Icon: MessageSquare },
+              { id: 'profile', label: t.profile, Icon: User },
             ].map(({ id, label, Icon }) => (
               <button key={id} onClick={() => setNavTab(id)} className={`relative flex flex-col items-center gap-1 w-14 text-[11px] ${navTab === id ? 'text-white' : 'text-zinc-500'}`}>
                 <Icon className="w-5 h-5" />
-                <span>{label}</span>
+                <span className="truncate max-w-[56px]">{label}</span>
                 {id === 'inbox' && unreadMsgs > 0 && <span className="absolute top-0 right-3 w-2 h-2 rounded-full bg-rose-500" />}
               </button>
             ))}
@@ -965,24 +1285,82 @@ export default function App() {
         </nav>
       </div>
 
+      {/* View Another Creator's Profile Modal */}
+      {viewingUser && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex justify-center overflow-y-auto">
+          <div className="w-full max-w-[430px] min-h-screen bg-[#09090b] pb-10">
+            <div className="h-40 relative overflow-hidden bg-gradient-to-r from-amber-600/40 via-orange-500/30 to-zinc-900">
+              {viewingUser.cover_url && <img src={viewingUser.cover_url} alt="" className="w-full h-full object-cover" />}
+              <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-[#09090b]" />
+              <button onClick={() => setViewingUser(null)} className="absolute top-4 left-4 w-9 h-9 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center">
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="px-5 -mt-12 text-center relative z-10">
+              <div className="inline-block">
+                <Avatar profile={viewingUser} size="w-24 h-24 ring-4 ring-[#09090b]" textSize="text-2xl" />
+              </div>
+              <h2 className="mt-2.5 text-lg font-bold">{viewingUser.display_name}</h2>
+              <p className="text-xs text-zinc-400">@{viewingUser.username}</p>
+              <p className="text-xs text-zinc-300 mt-1.5">{viewingUser.bio || t.noBio}</p>
+              <div className="mt-4 flex items-center justify-center gap-3">
+                <button
+                  onClick={() => toggleFollow(viewingUser.id)}
+                  className={`px-5 py-2 rounded-full text-xs font-semibold ${
+                    followingIds.has(viewingUser.id)
+                      ? 'bg-white/10 text-zinc-200'
+                      : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
+                  }`}
+                >
+                  {followingIds.has(viewingUser.id) ? t.followingBtn : t.follow}
+                </button>
+                <button
+                  onClick={() => {
+                    setActiveChatUser(viewingUser);
+                    setViewingUser(null);
+                    setNavTab('inbox');
+                  }}
+                  className="px-5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold"
+                >
+                  {t.chat}
+                </button>
+              </div>
+            </div>
+            <div className="px-3.5 pt-6 columns-2 gap-3 space-y-3">
+              {posts
+                .filter((p) => p.user_id === viewingUser.id)
+                .map((p) => (
+                  <div key={p.id} className="relative break-inside-avoid rounded-2xl overflow-hidden bg-zinc-900 border border-white/10">
+                    {isVideoUrl(p.media_url) ? (
+                      <video src={p.media_url} controls playsInline className="w-full h-44 object-cover" />
+                    ) : (
+                      <img src={p.media_url} alt="" className="w-full h-44 object-cover" />
+                    )}
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Create Post Modal */}
       {createOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-[400px] bg-zinc-900 border border-white/10 rounded-3xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold">Create Post / Reel</h3>
+              <h3 className="font-bold">{t.createTitle}</h3>
               <button onClick={() => setCreateOpen(false)}><X className="w-5 h-5" /></button>
             </div>
-            <textarea rows="3" placeholder="Write a caption..." value={newCaption} onChange={(e) => setNewCaption(e.target.value)} className="w-full rounded-2xl bg-white/5 border border-white/10 p-3 text-sm" />
+            <textarea rows="3" placeholder={t.captionPlaceholder} value={newCaption} onChange={(e) => setNewCaption(e.target.value)} className="w-full rounded-2xl bg-white/5 border border-white/10 p-3 text-sm" />
             <div className="flex items-center justify-between gap-2">
               <input type="file" accept="image/*,video/*" onChange={(e) => setNewFile(e.target.files?.[0] || null)} className="text-xs text-zinc-400" />
               <select value={newType} onChange={(e) => setNewType(e.target.value)} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs">
-                <option value="photo" className="bg-zinc-900">Photo</option>
-                <option value="reel" className="bg-zinc-900">Reel</option>
+                <option value="photo" className="bg-zinc-900">{t.photo}</option>
+                <option value="reel" className="bg-zinc-900">{t.reel}</option>
               </select>
             </div>
             <button onClick={handlePublish} disabled={uploading} className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold text-sm">
-              {uploading ? 'Uploading...' : 'Publish'}
+              {uploading ? t.uploading : t.publish}
             </button>
           </div>
         </div>
@@ -993,13 +1371,13 @@ export default function App() {
         <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-[400px] bg-zinc-900 border border-white/10 rounded-3xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold">Add 24h Story</h3>
+              <h3 className="font-bold">{t.addStoryTitle}</h3>
               <button onClick={() => setStoryModalOpen(false)}><X className="w-5 h-5" /></button>
             </div>
             <input type="file" accept="image/*" onChange={(e) => setStoryFile(e.target.files?.[0] || null)} className="text-xs text-zinc-400" />
-            <input type="text" placeholder="Story caption..." value={storyCaption} onChange={(e) => setStoryCaption(e.target.value)} className="w-full rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-sm" />
+            <input type="text" placeholder={t.storyCaption} value={storyCaption} onChange={(e) => setStoryCaption(e.target.value)} className="w-full rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-sm" />
             <button onClick={handlePublishStory} disabled={uploading} className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold text-sm">
-              {uploading ? 'Uploading...' : 'Share Story'}
+              {uploading ? t.uploading : t.shareStory}
             </button>
           </div>
         </div>
@@ -1010,10 +1388,10 @@ export default function App() {
         <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
           <div className="w-full max-w-[380px] rounded-3xl overflow-hidden bg-zinc-900 border border-white/10">
             <div className="p-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
+              <button onClick={() => { openCreatorProfile(activeStory.profiles); setActiveStory(null); }} className="flex items-center gap-2.5 text-left">
                 <Avatar profile={activeStory.profiles} size="w-8 h-8" />
                 <p className="text-sm font-semibold">{activeStory.profiles?.display_name}</p>
-              </div>
+              </button>
               <div className="flex items-center gap-3">
                 {activeStory.user_id === session.user.id && (
                   <button onClick={() => deleteStory(activeStory)} title="Delete Story" className="text-rose-400 hover:text-rose-300">
@@ -1037,47 +1415,49 @@ export default function App() {
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end justify-center">
           <div className="w-full max-w-[430px] bg-zinc-900 border-t border-white/10 rounded-t-3xl p-5 space-y-4 max-h-[70vh] flex flex-col">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">Comments</h3>
+              <h3 className="text-sm font-bold">{t.comments}</h3>
               <button onClick={() => setCommentPostId(null)}><X className="w-5 h-5" /></button>
             </div>
             <div className="flex-1 overflow-y-auto space-y-2">
               {comments.map((c) => (
                 <div key={c.id} className="bg-white/5 rounded-2xl px-3.5 py-2 text-xs">
-                  <span className="font-semibold text-amber-400">{c.profiles?.display_name}: </span>
+                  <button onClick={() => { openCreatorProfile(c.profiles); setCommentPostId(null); }} className="font-semibold text-amber-400 hover:underline">
+                    {c.profiles?.display_name}:{' '}
+                  </button>
                   <span>{c.body}</span>
                 </div>
               ))}
             </div>
             <div className="flex gap-2">
-              <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Write a comment..." className="flex-1 px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs" />
-              <button onClick={sendComment} className="px-4 py-2 rounded-2xl bg-amber-500 text-xs font-semibold">Send</button>
+              <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={t.writeComment} className="flex-1 px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs" />
+              <button onClick={sendComment} className="px-4 py-2 rounded-2xl bg-amber-500 text-xs font-semibold">{t.send}</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Edit Profile Modal (Name, Bio, Avatar, Cover) */}
+      {/* Edit Profile Modal */}
       {editOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="w-full max-w-[380px] bg-zinc-900 border border-white/10 rounded-3xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold">Edit Profile</h3>
+              <h3 className="font-bold">{t.editProfile}</h3>
               <button onClick={() => setEditOpen(false)}><X className="w-5 h-5" /></button>
             </div>
-            <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Display Name" className="w-full px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm" />
+            <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t.displayName} className="w-full px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm" />
             <textarea rows="3" value={editBio} onChange={(e) => setEditBio(e.target.value)} placeholder="Bio" className="w-full px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm" />
             <div className="space-y-2 text-xs text-zinc-300">
               <label className="flex items-center justify-between p-2.5 rounded-2xl bg-white/5 cursor-pointer">
-                <span className="flex items-center gap-2"><Camera className="w-4 h-4 text-amber-400" /> Profile Photo</span>
+                <span className="flex items-center gap-2"><Camera className="w-4 h-4 text-amber-400" /> {t.profilePhoto}</span>
                 <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files?.[0] || null)} className="w-36 text-[11px]" />
               </label>
               <label className="flex items-center justify-between p-2.5 rounded-2xl bg-white/5 cursor-pointer">
-                <span className="flex items-center gap-2"><ImageIcon className="w-4 h-4 text-amber-400" /> Cover Photo</span>
+                <span className="flex items-center gap-2"><ImageIcon className="w-4 h-4 text-amber-400" /> {t.coverPhoto}</span>
                 <input type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.[0] || null)} className="w-36 text-[11px]" />
               </label>
             </div>
             <button onClick={saveProfile} disabled={savingProfile} className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-sm font-semibold">
-              {savingProfile ? 'Saving...' : 'Save'}
+              {savingProfile ? t.saving : t.save}
             </button>
           </div>
         </div>
