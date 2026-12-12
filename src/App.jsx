@@ -48,6 +48,8 @@ const TEXT = {
     send: 'Send',
     edit: 'Edit',
     posts: 'Posts',
+    followers: 'Followers',
+    likesLabel: 'Likes',
     saved: 'Saved',
     noBio: 'No bio yet.',
     createTitle: 'Create Post / Reel',
@@ -116,6 +118,8 @@ const TEXT = {
     send: 'ပို့မည်',
     edit: 'ပြင်မည်',
     posts: 'Post များ',
+    followers: 'Followers',
+    likesLabel: 'Likes',
     saved: 'သိမ်းထား',
     noBio: 'Bio မထည့်ရသေးပါ။',
     createTitle: 'Post / Reel တင်မည်',
@@ -195,6 +199,8 @@ export default function App() {
   const [stories, setStories] = useState([]);
   const [creators, setCreators] = useState([]);
   const [followingIds, setFollowingIds] = useState(new Set());
+  const [followerCount, setFollowerCount] = useState(0);
+  const [viewingStats, setViewingStats] = useState({ followers: 0, following: 0 });
   const [notifications, setNotifications] = useState([]);
   const [activeReelIdx, setActiveReelIdx] = useState(0);
 
@@ -274,7 +280,7 @@ export default function App() {
     const [
       { data: allProfiles },
       { data: followRows },
-      { data: followerRows },
+      { data: followerRows, count: myFollowerTotal },
       { data: postRows },
       { data: storyRows },
       { data: msgRows }
@@ -283,7 +289,7 @@ export default function App() {
       supabase.from('follows').select('following_id').eq('follower_id', userId),
       supabase
         .from('follows')
-        .select('created_at, profiles:follower_id (id, username, display_name, avatar_url)')
+        .select('created_at, profiles:follower_id (id, username, display_name, avatar_url)', { count: 'exact' })
         .eq('following_id', userId)
         .order('created_at', { ascending: false })
         .limit(20),
@@ -312,6 +318,7 @@ export default function App() {
     if (prof) setProfile(prof);
     if (allProfiles) setCreators(allProfiles);
     if (followRows) setFollowingIds(new Set(followRows.map((f) => f.following_id)));
+    setFollowerCount(myFollowerTotal ?? (followerRows?.length || 0));
     if (storyRows) setStories(storyRows);
     if (msgRows) setMessages(msgRows);
 
@@ -608,7 +615,7 @@ export default function App() {
     fetchData(session.user.id);
   };
 
-  const openCreatorProfile = (targetProfile) => {
+  const openCreatorProfile = async (targetProfile) => {
     if (!targetProfile) return;
     if (targetProfile.id === session?.user?.id) {
       setViewingUser(null);
@@ -617,6 +624,13 @@ export default function App() {
     }
     const full = creators.find((c) => c.id === targetProfile.id) || targetProfile;
     setViewingUser(full);
+    if (supabase && targetProfile.id) {
+      const [{ count: fwers }, { count: fwing }] = await Promise.all([
+        supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', targetProfile.id),
+        supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', targetProfile.id),
+      ]);
+      setViewingStats({ followers: fwers || 0, following: fwing || 0 });
+    }
   };
 
   const openComments = async (postId) => {
@@ -1209,10 +1223,19 @@ export default function App() {
               </div>
               <p className="text-xs text-zinc-400 mt-1">{profile?.bio || t.noBio}</p>
 
-              <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-                <div><p className="text-sm font-bold">{followingIds.size}</p><p className="text-[11px] text-zinc-500">{t.following}</p></div>
-                <div><p className="text-sm font-bold">{posts.filter((p) => p.user_id === session.user.id).length}</p><p className="text-[11px] text-zinc-500">{t.posts}</p></div>
-                <div><p className="text-sm font-bold">{posts.filter((p) => p.savedByMe).length}</p><p className="text-[11px] text-zinc-500">{t.saved}</p></div>
+              <div className="mt-5 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-white/[0.04] border border-white/10 py-3 text-center backdrop-blur-md">
+                <div>
+                  <p className="text-sm font-bold text-white">{followerCount}</p>
+                  <p className="text-[11px] text-zinc-400">{t.followers}</p>
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-white">{followingIds.size}</p>
+                  <p className="text-[11px] text-zinc-400">{t.following}</p>
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-amber-400">{posts.filter((p) => p.user_id === session.user.id).reduce((s, p) => s + p.likeCount, 0)}</p>
+                  <p className="text-[11px] text-zinc-400">{t.likesLabel}</p>
+                </div>
               </div>
 
               <div className="mt-5 flex justify-around border-b border-white/10 pb-2">
@@ -1317,6 +1340,20 @@ export default function App() {
               <h2 className="mt-2.5 text-lg font-bold">{viewingUser.display_name}</h2>
               <p className="text-xs text-zinc-400">@{viewingUser.username}</p>
               <p className="text-xs text-zinc-300 mt-1.5">{viewingUser.bio || t.noBio}</p>
+              <div className="mt-4 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-white/[0.04] border border-white/10 py-3 text-center backdrop-blur-md">
+                <div>
+                  <p className="text-sm font-bold text-white">{viewingStats.followers}</p>
+                  <p className="text-[11px] text-zinc-400">{t.followers}</p>
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-white">{viewingStats.following}</p>
+                  <p className="text-[11px] text-zinc-400">{t.following}</p>
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-amber-400">{posts.filter((p) => p.user_id === viewingUser.id).reduce((s, p) => s + p.likeCount, 0)}</p>
+                  <p className="text-[11px] text-zinc-400">{t.likesLabel}</p>
+                </div>
+              </div>
               <div className="mt-4 flex items-center justify-center gap-3">
                 <button
                   onClick={() => toggleFollow(viewingUser.id)}
