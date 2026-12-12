@@ -72,6 +72,11 @@ const TEXT = {
     commented: 'commented:',
     followedYou: 'started following you',
     pleaseWait: 'Please wait...',
+    pickMedia: 'Select Photo / Video',
+    pickStoryPhoto: 'Select Story Photo',
+    changeCover: 'Change Cover Photo',
+    cancel: 'Cancel',
+    nameLabel: 'Name',
   },
   my: {
     tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
@@ -135,6 +140,11 @@ const TEXT = {
     commented: 'မှတ်ချက်ရေးသည်:',
     followedYou: 'က သင့်ကို Follow လုပ်ခဲ့သည်',
     pleaseWait: 'ခဏစောင့်ပါ...',
+    pickMedia: 'ဓာတ်ပုံ / ဗီဒီယို ရွေးမည်',
+    pickStoryPhoto: 'Story ပုံ ရွေးမည်',
+    changeCover: 'ကာဗာပုံ ပြောင်းမည်',
+    cancel: 'ပယ်ဖျက်',
+    nameLabel: 'အမည်',
   },
 };
 
@@ -222,6 +232,10 @@ export default function App() {
   const [chatInput, setChatInput] = useState('');
   const [sendingPhoto, setSendingPhoto] = useState(false);
   const chatPhotoRef = useRef(null);
+  const postFileRef = useRef(null);
+  const storyFileRef = useRef(null);
+  const avatarFileRef = useRef(null);
+  const coverFileRef = useRef(null);
 
   // Search
   const [friendSearch, setFriendSearch] = useState('');
@@ -1343,42 +1357,121 @@ export default function App() {
         </div>
       )}
 
-      {/* Create Post Modal */}
+      {/* Create Post Modal - Luxury iOS Glass */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[400px] bg-zinc-900 border border-white/10 rounded-3xl p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-[400px] rounded-[32px] bg-[#111114]/95 border border-amber-200/15 p-5 space-y-4 shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold">{t.createTitle}</h3>
-              <button onClick={() => setCreateOpen(false)}><X className="w-5 h-5" /></button>
+              <button onClick={() => { setCreateOpen(false); setNewFile(null); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
+              <h3 className="text-sm font-bold flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-amber-400" /> {t.createTitle}</h3>
+              <button
+                onClick={handlePublish}
+                disabled={uploading}
+                className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 text-zinc-950 font-bold text-xs shadow-[0_0_20px_rgba(245,158,11,0.35)] disabled:opacity-50"
+              >
+                {uploading ? t.uploading : t.publish}
+              </button>
             </div>
-            <textarea rows="3" placeholder={t.captionPlaceholder} value={newCaption} onChange={(e) => setNewCaption(e.target.value)} className="w-full rounded-2xl bg-white/5 border border-white/10 p-3 text-sm" />
-            <div className="flex items-center justify-between gap-2">
-              <input type="file" accept="image/*,video/*" onChange={(e) => setNewFile(e.target.files?.[0] || null)} className="text-xs text-zinc-400" />
-              <select value={newType} onChange={(e) => setNewType(e.target.value)} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs">
-                <option value="photo" className="bg-zinc-900">{t.photo}</option>
-                <option value="reel" className="bg-zinc-900">{t.reel}</option>
-              </select>
+
+            <div className="grid grid-cols-2 p-1 rounded-2xl bg-white/[0.04] border border-white/10">
+              {[
+                { id: 'photo', label: t.photo, Icon: ImageIcon },
+                { id: 'reel', label: t.reel, Icon: Video },
+              ].map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setNewType(id)}
+                  className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                    newType === id ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
-            <button onClick={handlePublish} disabled={uploading} className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold text-sm">
-              {uploading ? t.uploading : t.publish}
-            </button>
+
+            <input ref={postFileRef} type="file" accept="image/*,video/*" onChange={(e) => setNewFile(e.target.files?.[0] || null)} className="hidden" />
+            <div
+              onClick={() => postFileRef.current?.click()}
+              className="relative h-52 rounded-2xl bg-gradient-to-b from-white/[0.05] to-white/[0.02] border border-white/10 overflow-hidden flex items-center justify-center cursor-pointer group"
+            >
+              {newFile ? (
+                <>
+                  {newFile.type?.startsWith('video/') ? (
+                    <video src={URL.createObjectURL(newFile)} className="w-full h-full object-cover" controls />
+                  ) : (
+                    <img src={URL.createObjectURL(newFile)} alt="" className="w-full h-full object-cover" />
+                  )}
+                  <span className="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white">
+                    {t.change}
+                  </span>
+                </>
+              ) : (
+                <div className="px-4 py-2.5 rounded-full bg-white/10 backdrop-blur-md border border-amber-200/20 text-xs font-semibold text-zinc-100 flex items-center gap-2 group-hover:bg-white/15 transition shadow-lg">
+                  <Plus className="w-4 h-4 text-amber-400" />
+                  <ImageIcon className="w-4 h-4 text-amber-300" />
+                  <span>{t.pickMedia}</span>
+                </div>
+              )}
+            </div>
+
+            <textarea
+              rows="2"
+              placeholder={t.captionPlaceholder}
+              value={newCaption}
+              onChange={(e) => setNewCaption(e.target.value)}
+              className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/60"
+            />
           </div>
         </div>
       )}
 
-      {/* Add Story Modal */}
+      {/* Add Story Modal - Luxury iOS Glass */}
       {storyModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[400px] bg-zinc-900 border border-white/10 rounded-3xl p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-[400px] rounded-[32px] bg-[#111114]/95 border border-amber-200/15 p-5 space-y-4 shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold">{t.addStoryTitle}</h3>
-              <button onClick={() => setStoryModalOpen(false)}><X className="w-5 h-5" /></button>
+              <button onClick={() => { setStoryModalOpen(false); setStoryFile(null); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
+              <h3 className="text-sm font-bold flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-amber-400" /> {t.addStoryTitle}</h3>
+              <button
+                onClick={handlePublishStory}
+                disabled={uploading}
+                className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 text-zinc-950 font-bold text-xs shadow-[0_0_20px_rgba(245,158,11,0.35)] disabled:opacity-50"
+              >
+                {uploading ? t.uploading : t.shareStory}
+              </button>
             </div>
-            <input type="file" accept="image/*" onChange={(e) => setStoryFile(e.target.files?.[0] || null)} className="text-xs text-zinc-400" />
-            <input type="text" placeholder={t.storyCaption} value={storyCaption} onChange={(e) => setStoryCaption(e.target.value)} className="w-full rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-sm" />
-            <button onClick={handlePublishStory} disabled={uploading} className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold text-sm">
-              {uploading ? t.uploading : t.shareStory}
-            </button>
+
+            <input ref={storyFileRef} type="file" accept="image/*" onChange={(e) => setStoryFile(e.target.files?.[0] || null)} className="hidden" />
+            <div
+              onClick={() => storyFileRef.current?.click()}
+              className="relative h-64 rounded-2xl bg-gradient-to-b from-amber-500/10 via-white/[0.03] to-black/40 border border-white/10 overflow-hidden flex items-center justify-center cursor-pointer group"
+            >
+              {storyFile ? (
+                <>
+                  <img src={URL.createObjectURL(storyFile)} alt="" className="w-full h-full object-cover" />
+                  <span className="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white">
+                    {t.change}
+                  </span>
+                </>
+              ) : (
+                <div className="px-4 py-2.5 rounded-full bg-white/10 backdrop-blur-md border border-amber-200/20 text-xs font-semibold text-zinc-100 flex items-center gap-2 group-hover:bg-white/15 transition shadow-lg">
+                  <Plus className="w-4 h-4 text-amber-400" />
+                  <ImageIcon className="w-4 h-4 text-amber-300" />
+                  <span>{t.pickStoryPhoto}</span>
+                </div>
+              )}
+            </div>
+
+            <input
+              type="text"
+              placeholder={t.storyCaption}
+              value={storyCaption}
+              onChange={(e) => setStoryCaption(e.target.value)}
+              className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/60"
+            />
           </div>
         </div>
       )}
@@ -1436,29 +1529,84 @@ export default function App() {
         </div>
       )}
 
-      {/* Edit Profile Modal */}
+      {/* Edit Profile Modal - Luxury iOS Glass */}
       {editOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="w-full max-w-[380px] bg-zinc-900 border border-white/10 rounded-3xl p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-[390px] rounded-[32px] bg-[#111114]/95 border border-amber-200/15 p-5 space-y-5 shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold">{t.editProfile}</h3>
-              <button onClick={() => setEditOpen(false)}><X className="w-5 h-5" /></button>
+              <button onClick={() => { setEditOpen(false); setAvatarFile(null); setCoverFile(null); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
+              <h3 className="text-sm font-bold">{t.editProfile}</h3>
+              <button
+                onClick={saveProfile}
+                disabled={savingProfile}
+                className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 text-zinc-950 font-bold text-xs shadow-[0_0_20px_rgba(245,158,11,0.35)] disabled:opacity-50"
+              >
+                {savingProfile ? t.saving : t.save}
+              </button>
             </div>
-            <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t.displayName} className="w-full px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm" />
-            <textarea rows="3" value={editBio} onChange={(e) => setEditBio(e.target.value)} placeholder="Bio" className="w-full px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm" />
-            <div className="space-y-2 text-xs text-zinc-300">
-              <label className="flex items-center justify-between p-2.5 rounded-2xl bg-white/5 cursor-pointer">
-                <span className="flex items-center gap-2"><Camera className="w-4 h-4 text-amber-400" /> {t.profilePhoto}</span>
-                <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files?.[0] || null)} className="w-36 text-[11px]" />
-              </label>
-              <label className="flex items-center justify-between p-2.5 rounded-2xl bg-white/5 cursor-pointer">
-                <span className="flex items-center gap-2"><ImageIcon className="w-4 h-4 text-amber-400" /> {t.coverPhoto}</span>
-                <input type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.[0] || null)} className="w-36 text-[11px]" />
-              </label>
+
+            <input ref={avatarFileRef} type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files?.[0] || null)} className="hidden" />
+            <input ref={coverFileRef} type="file" accept="image/*" onChange={(e) => setCoverFile(e.target.files?.[0] || null)} className="hidden" />
+
+            <div className="flex flex-col items-center gap-3">
+              {(coverFile || profile?.cover_url) && (
+                <div className="w-full h-20 rounded-2xl overflow-hidden border border-white/10 -mb-10">
+                  <img src={coverFile ? URL.createObjectURL(coverFile) : profile.cover_url} alt="" className="w-full h-full object-cover opacity-80" />
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => avatarFileRef.current?.click()}
+                className="relative group"
+              >
+                <div className="w-24 h-24 rounded-full p-[3px] bg-gradient-to-tr from-amber-400 via-yellow-200 to-orange-400 shadow-[0_0_25px_rgba(245,158,11,0.35)]">
+                  {avatarFile ? (
+                    <img src={URL.createObjectURL(avatarFile)} alt="" className="w-full h-full rounded-full object-cover bg-[#09090b]" />
+                  ) : profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt="" className="w-full h-full rounded-full object-cover bg-[#09090b]" />
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-zinc-900 flex items-center justify-center text-2xl font-bold text-amber-300">
+                      {(editName || profile?.display_name || 'A')[0].toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <span className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-200 text-zinc-950 flex items-center justify-center ring-2 ring-[#111114] shadow-md group-hover:scale-105 transition">
+                  <Camera className="w-4 h-4" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => coverFileRef.current?.click()}
+                className="px-4 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-medium text-zinc-200 flex items-center gap-2 transition"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
+                <span>{t.changeCover}</span>
+              </button>
             </div>
-            <button onClick={saveProfile} disabled={savingProfile} className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-sm font-semibold">
-              {savingProfile ? t.saving : t.save}
-            </button>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-[11px] text-zinc-400 px-1">{t.nameLabel}</label>
+                <input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder={t.displayName}
+                  className="mt-1 w-full px-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-sm focus:outline-none focus:border-amber-400/60"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-zinc-400 px-1">Bio</label>
+                <textarea
+                  rows="2"
+                  value={editBio}
+                  onChange={(e) => setEditBio(e.target.value)}
+                  placeholder="Bio..."
+                  className="mt-1 w-full px-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-sm focus:outline-none focus:border-amber-400/60"
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}
