@@ -3,7 +3,7 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
@@ -79,6 +79,12 @@ const TEXT = {
     changeCover: 'Change Cover Photo',
     cancel: 'Cancel',
     nameLabel: 'Name',
+    recording: 'Recording',
+    incomingCall: 'Incoming Call',
+    calling: 'Calling...',
+    accept: 'Accept',
+    decline: 'Decline',
+    voiceMsg: 'Voice Message',
   },
   my: {
     tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
@@ -149,6 +155,12 @@ const TEXT = {
     changeCover: 'ကာဗာပုံ ပြောင်းမည်',
     cancel: 'ပယ်ဖျက်',
     nameLabel: 'အမည်',
+    recording: 'အသံသွင်းနေသည်',
+    incomingCall: 'ဖုန်းခေါ်ဆိုမှု ဝင်နေသည်',
+    calling: 'ခေါ်ဆိုနေသည်...',
+    accept: 'ကိုင်မည်',
+    decline: 'ချမည်',
+    voiceMsg: 'အသံဖိုင်',
   },
 };
 
@@ -242,6 +254,23 @@ export default function App() {
   const storyFileRef = useRef(null);
   const avatarFileRef = useRef(null);
   const coverFileRef = useRef(null);
+
+  // Voice Note Recording
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const recTimerRef = useRef(null);
+
+  // WebRTC Video / Voice Call
+  const [callState, setCallState] = useState(null); // null | { status: 'calling'|'incoming'|'connected', peer, video: bool, offer? }
+  const [micMuted, setMicMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const pcRef = useRef(null);
+  const localStreamRef = useRef(null);
+  const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
+  const callChannelRef = useRef(null);
 
   // Search
   const [friendSearch, setFriendSearch] = useState('');
@@ -416,6 +445,223 @@ export default function App() {
       if (timer) clearInterval(timer);
     };
   }, [navTab, session, fetchData]);
+
+  // Global Call Signaling Channel (WebRTC over Supabase Realtime Broadcast)
+  const cleanupCall = useCallback(() => {
+    if (pcRef.current) {
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      localStreamRef.current = null;
+    }
+    setCallState(null);
+    setMicMuted(false);
+    setCamOff(false);
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !session?.user) return;
+    const myId = session.user.id;
+    const ch = supabase.channel('aura-calls', { config: { broadcast: { self: false } } });
+    callChannelRef.current = ch;
+
+    ch.on('broadcast', { event: 'call-signal' }, async ({ payload }) => {
+      if (payload.to !== myId) return;
+      if (payload.type === 'offer') {
+        setCallState({
+          status: 'incoming',
+          peer: payload.fromProfile,
+          video: payload.video,
+          offer: payload.sdp,
+        });
+      } else if (payload.type === 'answer' && pcRef.current) {
+        await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        setCallState((prev) => (prev ? { ...prev, status: 'connected' } : null));
+      } else if (payload.type === 'ice' && pcRef.current && payload.candidate) {
+        try {
+          await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));
+        } catch {}
+      } else if (payload.type === 'hangup') {
+        cleanupCall();
+        notify('Call ended');
+      }
+    }).subscribe();
+
+    return () => {
+      supabase.removeChannel(ch);
+      callChannelRef.current = null;
+    };
+  }, [session, cleanupCall]);
+
+  const createPeerConnection = (peerId) => {
+    const pc = new RTCPeerConnection({
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+      ],
+    });
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate && callChannelRef.current) {
+        callChannelRef.current.send({
+          type: 'broadcast',
+          event: 'call-signal',
+          payload: { type: 'ice', to: peerId, candidate: ev.candidate },
+        });
+      }
+    };
+    pc.ontrack = (ev) => {
+      if (remoteVideoRef.current && ev.streams[0]) {
+        remoteVideoRef.current.srcObject = ev.streams[0];
+      }
+    };
+    pcRef.current = pc;
+    return pc;
+  };
+
+  const startCall = async (peer, withVideo = true) => {
+    if (!peer || !session?.user || !callChannelRef.current) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
+      localStreamRef.current = stream;
+      setCallState({ status: 'calling', peer, video: withVideo });
+      setTimeout(() => {
+        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+      }, 100);
+
+      const pc = createPeerConnection(peer.id);
+      stream.getTracks().forEach((tr) => pc.addTrack(tr, stream));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      await callChannelRef.current.send({
+        type: 'broadcast',
+        event: 'call-signal',
+        payload: {
+          type: 'offer',
+          to: peer.id,
+          from: session.user.id,
+          fromProfile: profile || { id: session.user.id, display_name: 'Creator' },
+          video: withVideo,
+          sdp: offer,
+        },
+      });
+    } catch (err) {
+      cleanupCall();
+      notify('Camera/Mic permission required: ' + err.message);
+    }
+  };
+
+  const acceptCall = async () => {
+    if (!callState?.offer || !callChannelRef.current) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: callState.video });
+      localStreamRef.current = stream;
+      const peerId = callState.peer.id;
+      const pc = createPeerConnection(peerId);
+      stream.getTracks().forEach((tr) => pc.addTrack(tr, stream));
+      await pc.setRemoteDescription(new RTCSessionDescription(callState.offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      setCallState((prev) => (prev ? { ...prev, status: 'connected' } : null));
+      setTimeout(() => {
+        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+      }, 100);
+
+      await callChannelRef.current.send({
+        type: 'broadcast',
+        event: 'call-signal',
+        payload: { type: 'answer', to: peerId, sdp: answer },
+      });
+    } catch (err) {
+      cleanupCall();
+      notify('Camera/Mic error: ' + err.message);
+    }
+  };
+
+  const endCall = async () => {
+    if (callState?.peer?.id && callChannelRef.current) {
+      await callChannelRef.current.send({
+        type: 'broadcast',
+        event: 'call-signal',
+        payload: { type: 'hangup', to: callState.peer.id },
+      });
+    }
+    cleanupCall();
+  };
+
+  const toggleMicMute = () => {
+    if (!localStreamRef.current) return;
+    localStreamRef.current.getAudioTracks().forEach((tr) => { tr.enabled = micMuted; });
+    setMicMuted((v) => !v);
+  };
+
+  const toggleCam = () => {
+    if (!localStreamRef.current) return;
+    localStreamRef.current.getVideoTracks().forEach((tr) => { tr.enabled = camOff; });
+    setCamOff((v) => !v);
+  };
+
+  const startVoiceRecord = async () => {
+    if (!activeChatUser || recording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+      const mr = new MediaRecorder(stream, { mimeType: mime });
+      audioChunksRef.current = [];
+      mr.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        if (audioChunksRef.current.length === 0) return;
+        const ext = mime.includes('mp4') ? 'm4a' : 'webm';
+        const blob = new Blob(audioChunksRef.current, { type: mime });
+        const path = `${session.user.id}/voice_${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from('media').upload(path, blob);
+        if (upErr) {
+          notify(upErr.message);
+          return;
+        }
+        const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(path);
+        await supabase.from('messages').insert({
+          sender_id: session.user.id,
+          receiver_id: activeChatUser.id,
+          body: `[voice]${publicUrl}`,
+        });
+        fetchData(session.user.id);
+      };
+      mediaRecorderRef.current = mr;
+      mr.start();
+      setRecording(true);
+      setRecSeconds(0);
+      recTimerRef.current = setInterval(() => setRecSeconds((s) => s + 1), 1000);
+    } catch (err) {
+      notify('Microphone permission needed: ' + err.message);
+    }
+  };
+
+  const stopVoiceRecord = (cancel = false) => {
+    clearInterval(recTimerRef.current);
+    setRecording(false);
+    setRecSeconds(0);
+    if (cancel) audioChunksRef.current = [];
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  const sendThumbsUp = async () => {
+    if (!supabase || !session?.user || !activeChatUser) return;
+    await supabase.from('messages').insert({
+      sender_id: session.user.id,
+      receiver_id: activeChatUser.id,
+      body: '👍',
+    });
+    fetchData(session.user.id);
+  };
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -1115,30 +1361,54 @@ export default function App() {
           <section className="px-4 pt-5 space-y-4">
             {activeChatUser ? (
               <div className="flex flex-col h-[calc(100vh-120px)]">
-                <div className="flex items-center gap-3 pb-3 border-b border-white/10">
-                  <button onClick={() => setActiveChatUser(null)} className="p-2 rounded-full bg-white/10"><ArrowLeft className="w-4 h-4" /></button>
-                  <button onClick={() => openCreatorProfile(activeChatUser)} className="flex items-center gap-2.5 text-left">
-                    <Avatar profile={activeChatUser} size="w-9 h-9" />
-                    <div>
-                      <p className="text-sm font-bold">{activeChatUser.display_name}</p>
-                      <p className="text-[11px] text-zinc-400">@{activeChatUser.username}</p>
-                    </div>
-                  </button>
+                <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button onClick={() => setActiveChatUser(null)} className="p-2 rounded-full bg-white/10 shrink-0"><ArrowLeft className="w-4 h-4" /></button>
+                    <button onClick={() => openCreatorProfile(activeChatUser)} className="flex items-center gap-2.5 text-left min-w-0">
+                      <Avatar profile={activeChatUser} size="w-9 h-9" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold truncate">{activeChatUser.display_name}</p>
+                        <p className="text-[11px] text-zinc-400 truncate">@{activeChatUser.username}</p>
+                      </div>
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => startCall(activeChatUser, false)}
+                      title="Voice Call"
+                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-amber-500/20 text-amber-400 flex items-center justify-center transition"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => startCall(activeChatUser, true)}
+                      title="Video Call"
+                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-amber-500/20 text-amber-400 flex items-center justify-center transition"
+                    >
+                      <Video className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
+
                 <div className="flex-1 overflow-y-auto py-4 space-y-2.5">
                   {messages
                     .filter((m) => (m.sender_id === session.user.id && m.receiver_id === activeChatUser.id) || (m.sender_id === activeChatUser.id && m.receiver_id === session.user.id))
                     .map((m) => {
                       const mine = m.sender_id === session.user.id;
                       const isImg = m.body?.startsWith('[img]');
+                      const isVoice = m.body?.startsWith('[voice]');
                       return (
                         <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                           {isImg ? (
                             <a href={m.body.slice(5)} target="_blank" rel="noreferrer" className="max-w-[70%] rounded-2xl overflow-hidden border border-white/15">
                               <img src={m.body.slice(5)} alt="" className="max-h-60 object-cover" />
                             </a>
+                          ) : isVoice ? (
+                            <div className={`px-2.5 py-2 rounded-2xl ${mine ? 'bg-amber-500/25 border border-amber-400/40' : 'bg-white/10 border border-white/10'}`}>
+                              <audio controls src={m.body.slice(7)} className="h-8 w-52" />
+                            </div>
                           ) : (
-                            <div className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                            <div className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs ${m.body === '👍' ? 'text-2xl bg-transparent px-1' : mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
                               {m.body}
                             </div>
                           )}
@@ -1146,26 +1416,58 @@ export default function App() {
                       );
                     })}
                 </div>
-                <div className="flex items-center gap-2 pt-2 border-t border-white/10">
-                  <input ref={chatPhotoRef} type="file" accept="image/*" onChange={sendChatPhoto} className="hidden" />
-                  <button
-                    type="button"
-                    disabled={sendingPhoto}
-                    onClick={() => chatPhotoRef.current?.click()}
-                    className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-amber-400 shrink-0"
-                    title="Send Photo"
-                  >
-                    <ImageIcon className="w-4 h-4" />
-                  </button>
-                  <input
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && sendDirectMessage()}
-                    placeholder={sendingPhoto ? t.uploading : t.msgPlaceholder}
-                    className="flex-1 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-amber-400"
-                  />
-                  <button onClick={sendDirectMessage} className="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs font-semibold shrink-0">{t.send}</button>
-                </div>
+
+                {/* Messenger-style Bottom Bar */}
+                {recording ? (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <button onClick={() => stopVoiceRecord(true)} className="p-2.5 rounded-full bg-white/10 text-zinc-300"><X className="w-4 h-4" /></button>
+                    <div className="flex-1 flex items-center justify-center gap-2 py-2 rounded-full bg-rose-500/20 border border-rose-500/40 text-xs font-semibold text-rose-300">
+                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                      <span>{t.recording} {recSeconds}s</span>
+                    </div>
+                    <button onClick={() => stopVoiceRecord(false)} className="px-4 py-2.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-bold flex items-center gap-1.5">
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{t.send}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+                    <input ref={chatPhotoRef} type="file" accept="image/*" onChange={sendChatPhoto} className="hidden" />
+                    <button
+                      type="button"
+                      disabled={sendingPhoto}
+                      onClick={() => chatPhotoRef.current?.click()}
+                      className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0"
+                      title="Send Photo"
+                    >
+                      <ImageIcon className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={startVoiceRecord}
+                      className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0"
+                      title="Voice Message"
+                    >
+                      <Mic className="w-5 h-5" />
+                    </button>
+                    <input
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && sendDirectMessage()}
+                      placeholder={sendingPhoto ? t.uploading : t.msgPlaceholder}
+                      className="flex-1 px-4 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
+                    />
+                    {chatInput.trim() ? (
+                      <button onClick={sendDirectMessage} className="p-2.5 rounded-full bg-amber-500 text-white shrink-0">
+                        <Send className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button onClick={sendThumbsUp} className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0" title="Like">
+                        <ThumbsUp className="w-5 h-5" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <>
@@ -1177,7 +1479,7 @@ export default function App() {
                     {creators.map((c) => {
                       const thread = messages.filter((m) => (m.sender_id === session.user.id && m.receiver_id === c.id) || (m.sender_id === c.id && m.receiver_id === session.user.id));
                       const lastMsg = thread[thread.length - 1];
-                      const preview = lastMsg ? (lastMsg.body?.startsWith('[img]') ? '📷 Photo' : lastMsg.body) : t.tapChat;
+                      const preview = lastMsg ? (lastMsg.body?.startsWith('[img]') ? '📷 Photo' : lastMsg.body?.startsWith('[voice]') ? '🎙️ ' + t.voiceMsg : lastMsg.body) : t.tapChat;
                       return (
                         <button key={c.id} onClick={() => setActiveChatUser(c)} className="w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
                           <Avatar profile={c} size="w-11 h-11" />
@@ -1562,6 +1864,57 @@ export default function App() {
               <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={t.writeComment} className="flex-1 px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs" />
               <button onClick={sendComment} className="px-4 py-2 rounded-2xl bg-amber-500 text-xs font-semibold">{t.send}</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Video / Voice Call Overlay */}
+      {callState && (
+        <div className="fixed inset-0 z-50 bg-[#09090b]/95 backdrop-blur-2xl flex flex-col items-center justify-between p-6">
+          <div className="text-center space-y-2 pt-8">
+            <Avatar profile={callState.peer} size="w-20 h-20 mx-auto ring-4 ring-amber-400/40" textSize="text-2xl" />
+            <h3 className="text-xl font-bold">{callState.peer?.display_name}</h3>
+            <p className="text-xs text-amber-400">
+              {callState.status === 'incoming' ? t.incomingCall : callState.status === 'calling' ? t.calling : 'Connected'}
+            </p>
+          </div>
+
+          {callState.video && callState.status !== 'incoming' && (
+            <div className="relative w-full max-w-[380px] flex-1 my-4 rounded-3xl overflow-hidden bg-zinc-900 border border-white/10">
+              <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
+              <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 w-24 h-36 rounded-2xl object-cover border-2 border-amber-400/60 bg-black" />
+            </div>
+          )}
+
+          {!callState.video && callState.status === 'connected' && (
+            <audio ref={remoteVideoRef} autoPlay className="hidden" />
+          )}
+
+          <div className="flex items-center gap-5 pb-8">
+            {callState.status === 'incoming' ? (
+              <>
+                <button onClick={endCall} className="w-16 h-16 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg">
+                  <PhoneOff className="w-6 h-6" />
+                </button>
+                <button onClick={acceptCall} className="w-16 h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg animate-pulse">
+                  <Phone className="w-6 h-6" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={toggleMicMute} className={`w-12 h-12 rounded-full flex items-center justify-center ${micMuted ? 'bg-white text-black' : 'bg-white/15 text-white'}`}>
+                  {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                </button>
+                {callState.video && (
+                  <button onClick={toggleCam} className={`w-12 h-12 rounded-full flex items-center justify-center ${camOff ? 'bg-white text-black' : 'bg-white/15 text-white'}`}>
+                    {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+                  </button>
+                )}
+                <button onClick={endCall} className="w-14 h-14 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg">
+                  <PhoneOff className="w-6 h-6" />
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
