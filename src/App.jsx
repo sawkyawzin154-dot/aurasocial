@@ -663,6 +663,22 @@ export default function App() {
     fetchData(session.user.id);
   };
 
+  const deleteMessage = async (msg) => {
+    if (!supabase || !session?.user || msg.sender_id !== session.user.id) return;
+    if (!window.confirm('Delete this message?')) return;
+    const { error } = await supabase
+      .from('messages')
+      .delete()
+      .eq('id', msg.id)
+      .eq('sender_id', session.user.id);
+    if (error) {
+      notify(error.message);
+      return;
+    }
+    setMessages((prev) => prev.filter((x) => x.id !== msg.id));
+    notify('Deleted!');
+  };
+
   const handleAuth = async (e) => {
     e.preventDefault();
     if (!supabase) return;
@@ -1398,7 +1414,16 @@ export default function App() {
                       const isImg = m.body?.startsWith('[img]');
                       const isVoice = m.body?.startsWith('[voice]');
                       return (
-                        <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                        <div key={m.id} className={`flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+                          {mine && (
+                            <button
+                              onClick={() => deleteMessage(m)}
+                              title="Delete message"
+                              className="p-1.5 rounded-full text-zinc-500 hover:text-rose-400 hover:bg-white/5 transition shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           {isImg ? (
                             <a href={m.body.slice(5)} target="_blank" rel="noreferrer" className="max-w-[70%] rounded-2xl overflow-hidden border border-white/15">
                               <img src={m.body.slice(5)} alt="" className="max-h-60 object-cover" />
