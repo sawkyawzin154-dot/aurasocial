@@ -3,7 +3,7 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
@@ -39,6 +39,16 @@ const THEMES = {
     shadow: 'shadow-[0_0_24px_rgba(16,185,129,0.55)]',
   },
 };
+
+const WALLPAPERS = [
+  { id: 'none', name: 'Default', bg: '' },
+  { id: 'rose', name: 'Rose', bg: 'radial-gradient(circle at 25% 20%, rgba(244,63,94,0.24), transparent 55%), radial-gradient(circle at 80% 85%, rgba(245,158,11,0.18), transparent 50%)' },
+  { id: 'starry', name: 'Starry', bg: 'radial-gradient(circle at 20% 15%, rgba(56,189,248,0.22), transparent 50%), radial-gradient(circle at 80% 85%, rgba(168,85,247,0.22), transparent 55%)' },
+  { id: 'gold', name: 'Gold', bg: 'radial-gradient(circle at 50% 25%, rgba(245,158,11,0.26), transparent 60%)' },
+  { id: 'emerald', name: 'Emerald', bg: 'radial-gradient(circle at 75% 20%, rgba(16,185,129,0.24), transparent 55%)' },
+];
+
+const NOTE_EMOJIS = ['🎵', '☕', '💻', '❤️', '😴', '✨', '🔥', '🥹'];
 
 
 const TEXT = {
@@ -127,6 +137,17 @@ const TEXT = {
     groupName: 'Group Name',
     createGroup: 'Create Group',
     groupsLabel: 'Group Chats',
+    typing: 'typing...',
+    seen: 'Seen',
+    yourNote: 'Your Note',
+    noteTitle: '24h Mood Note',
+    notePlaceholder: 'What are you listening to or doing?',
+    shareNote: 'Share Note',
+    deleteNote: 'Delete Note',
+    chatWallpaper: 'Chat Wallpaper',
+    uploadPhoto: 'Upload Custom Photo',
+    searchAll: 'Search people or posts...',
+    noSaved: 'No saved posts yet. Tap the Bookmark icon on any post!',
   },
   my: {
     tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
@@ -213,6 +234,17 @@ const TEXT = {
     groupName: 'Group နာမည်',
     createGroup: 'Group ဖွဲ့မည်',
     groupsLabel: 'Group များ',
+    typing: 'စာရိုက်နေသည်...',
+    seen: 'ဖတ်ပြီး',
+    yourNote: 'Note တင်',
+    noteTitle: '၂၄ နာရီ Mood Note',
+    notePlaceholder: 'ဘာလုပ်နေလဲ / ဘာသီချင်းနားထောင်နေလဲ...',
+    shareNote: 'တင်မည်',
+    deleteNote: 'Note ဖျက်မည်',
+    chatWallpaper: 'စကားပြောခန်း နောက်ခံ',
+    uploadPhoto: 'ဓာတ်ပုံ ရွေးထည့်မည်',
+    searchAll: 'လူနာမည် သို့ Post စာသား ရှာပါ...',
+    noSaved: 'သိမ်းထားတဲ့ Post မရှိသေးပါ။ Post ပေါ်က Bookmark ကို နှိပ်သိမ်းနိုင်ပါတယ်!',
   },
 };
 
@@ -436,6 +468,22 @@ export default function App() {
   const [replyTo, setReplyTo] = useState(null);
   const ringTimerRef = useRef(null);
   const reactChannelRef = useRef(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [feedSearch, setFeedSearch] = useState('');
+  const [heartBurstId, setHeartBurstId] = useState(null);
+  const lastTapRef = useRef({ id: null, time: 0 });
+  const [peerTyping, setPeerTyping] = useState(false);
+  const typingChannelRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const lastTypingSentRef = useRef(0);
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [noteEmoji, setNoteEmoji] = useState('🎵');
+  const [wallpapers, setWallpapers] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('aura_wallpapers') || '{}'); } catch { return {}; }
+  });
+  const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
+  const wallpaperFileRef = useRef(null);
 
   const notify = (msg) => {
     setToast(msg);
@@ -623,6 +671,24 @@ export default function App() {
       )
       .on(
         'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'messages' },
+        (payload) => {
+          const m = payload.new;
+          if (m.sender_id === userId || m.receiver_id === userId) {
+            setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, ...m } : x)));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'messages' },
+        (payload) => {
+          const oldId = payload.old?.id;
+          if (oldId) setMessages((prev) => prev.filter((x) => x.id !== oldId));
+        }
+      )
+      .on(
+        'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'group_messages' },
         () => fetchData(userId)
       )
@@ -634,6 +700,53 @@ export default function App() {
       if (timer) clearInterval(timer);
     };
   }, [navTab, session, fetchData]);
+
+  // Typing Indicator Broadcast
+  useEffect(() => {
+    if (!supabase || !session?.user) return;
+    const myId = session.user.id;
+    const ch = supabase.channel('aura-typing', { config: { broadcast: { self: false } } });
+    typingChannelRef.current = ch;
+    ch.on('broadcast', { event: 'typing' }, ({ payload }) => {
+      if (payload.to === myId && payload.from === activeChatUser?.id) {
+        setPeerTyping(true);
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = setTimeout(() => setPeerTyping(false), 2600);
+      }
+    }).subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+      typingChannelRef.current = null;
+      clearTimeout(typingTimeoutRef.current);
+    };
+  }, [session, activeChatUser?.id]);
+
+  useEffect(() => {
+    setPeerTyping(false);
+  }, [activeChatUser?.id]);
+
+  // Auto Mark Messages as Read when opening chat
+  useEffect(() => {
+    if (!supabase || !session?.user || navTab !== 'inbox' || !activeChatUser) return;
+    const unreadFromPeer = messages.some(
+      (m) => m.sender_id === activeChatUser.id && m.receiver_id === session.user.id && !m.read
+    );
+    if (!unreadFromPeer) return;
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.sender_id === activeChatUser.id && m.receiver_id === session.user.id && !m.read
+          ? { ...m, read: true }
+          : m
+      )
+    );
+    supabase
+      .from('messages')
+      .update({ read: true })
+      .eq('sender_id', activeChatUser.id)
+      .eq('receiver_id', session.user.id)
+      .eq('read', false)
+      .then(() => {});
+  }, [navTab, activeChatUser, messages, session]);
 
   // Global Call Signaling Channel (WebRTC over Supabase Realtime Broadcast)
   const cleanupCall = useCallback(() => {
@@ -1207,9 +1320,94 @@ export default function App() {
     if (!supabase || !session?.user) return;
     if (post.savedByMe) {
       await supabase.from('bookmarks').delete().match({ user_id: session.user.id, post_id: post.id });
+      notify('Removed from Saved');
     } else {
       await supabase.from('bookmarks').insert({ user_id: session.user.id, post_id: post.id });
+      notify('Saved! 🔖');
     }
+    fetchData(session.user.id);
+  };
+
+  const handleMediaTap = (post) => {
+    const now = Date.now();
+    if (lastTapRef.current.id === post.id && now - lastTapRef.current.time < 320) {
+      lastTapRef.current = { id: null, time: 0 };
+      setHeartBurstId(post.id);
+      setTimeout(() => setHeartBurstId((id) => (id === post.id ? null : id)), 750);
+      if (!post.likedByMe) toggleLike(post);
+    } else {
+      lastTapRef.current = { id: post.id, time: now };
+    }
+  };
+
+  const emitTyping = () => {
+    if (!typingChannelRef.current || !session?.user || !activeChatUser) return;
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 1200) return;
+    lastTypingSentRef.current = now;
+    typingChannelRef.current.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { from: session.user.id, to: activeChatUser.id },
+    });
+  };
+
+  const setChatWallpaper = (chatId, value) => {
+    setWallpapers((prev) => {
+      const next = { ...prev, [chatId]: value };
+      localStorage.setItem('aura_wallpapers', JSON.stringify(next));
+      return next;
+    });
+    setWallpaperModalOpen(false);
+  };
+
+  const handleWallpaperUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeChatUser || !session?.user) return;
+    try {
+      const url = await uploadMedia(file, 'wallpaper');
+      setChatWallpaper(activeChatUser.id, url);
+      notify('Wallpaper updated ✨');
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const saveNote = async () => {
+    if (!supabase || !session?.user || !noteText.trim()) return;
+    setUploading(true);
+    try {
+      const existing = stories.find((s) => s.user_id === session.user.id && s.media_url?.startsWith('note://'));
+      if (existing) {
+        await supabase.from('stories').delete().eq('id', existing.id).eq('user_id', session.user.id);
+      }
+      const { error } = await supabase.from('stories').insert({
+        user_id: session.user.id,
+        media_url: `note://${noteEmoji}`,
+        caption: noteText.trim().slice(0, 60),
+      });
+      if (error) throw error;
+      setNoteText('');
+      setNoteModalOpen(false);
+      notify('Note shared! ✨');
+      fetchData(session.user.id);
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const deleteMyNote = async () => {
+    if (!supabase || !session?.user) return;
+    const existing = stories.find((s) => s.user_id === session.user.id && s.media_url?.startsWith('note://'));
+    if (!existing) return;
+    await supabase.from('stories').delete().eq('id', existing.id).eq('user_id', session.user.id);
+    setNoteText('');
+    setNoteModalOpen(false);
+    notify('Note deleted!');
     fetchData(session.user.id);
   };
 
@@ -1494,10 +1692,29 @@ export default function App() {
     );
   }
 
-  const visiblePosts =
+  const photoStories = stories.filter((s) => !s.media_url?.startsWith('note://'));
+  const noteStories = stories.filter((s) => s.media_url?.startsWith('note://'));
+  const myNote = noteStories.find((n) => n.user_id === session.user.id);
+  const basePosts =
     homeSub === 'following'
       ? posts.filter((p) => followingIds.has(p.user_id) || p.user_id === session.user.id)
       : posts;
+  const q = feedSearch.trim().toLowerCase();
+  const visiblePosts = q
+    ? basePosts.filter(
+        (p) =>
+          p.caption?.toLowerCase().includes(q) ||
+          p.profiles?.display_name?.toLowerCase().includes(q) ||
+          p.profiles?.username?.toLowerCase().includes(q)
+      )
+    : basePosts;
+  const matchedCreators = q
+    ? creators.filter(
+        (c) =>
+          c.display_name?.toLowerCase().includes(q) ||
+          c.username?.toLowerCase().includes(q)
+      )
+    : [];
   const reels = posts.filter((p) => p.type === 'reel');
   const currentReel = reels.length ? reels[activeReelIdx % reels.length] : null;
   const unreadMsgs = messages.filter((m) => m.receiver_id === session.user.id && !m.read).length;
@@ -1544,7 +1761,7 @@ export default function App() {
                   <Globe className="w-3.5 h-3.5 text-amber-400" />
                   <span>{lang === 'my' ? 'MY' : 'EN'}</span>
                 </button>
-                <button onClick={() => setNavTab('friends')} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"><Search className="w-4 h-4" /></button>
+                <button onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setFeedSearch(''); }} className={`w-8 h-8 rounded-full flex items-center justify-center transition ${searchOpen ? 'bg-amber-500 text-zinc-950' : 'bg-white/10'}`}><Search className="w-4 h-4" /></button>
                 <button onClick={() => setNavTab('notifications')} className="relative w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
                   <Bell className="w-4 h-4" />
                   {notifications.length > 0 && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400" />}
@@ -1552,14 +1769,55 @@ export default function App() {
               </div>
             </header>
 
+            {searchOpen && homeSub !== 'reels' && (
+              <div className="px-3.5 pb-3 space-y-2.5">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={feedSearch}
+                    onChange={(e) => setFeedSearch(e.target.value)}
+                    placeholder={t.searchAll}
+                    autoFocus
+                    className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white/[0.06] border border-white/15 text-xs placeholder:text-zinc-500 focus:outline-none focus:border-amber-400"
+                  />
+                  {feedSearch && (
+                    <button onClick={() => setFeedSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                {matchedCreators.length > 0 && (
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                    {matchedCreators.map((c) => (
+                      <button
+                        key={c.id}
+                        onClick={() => openCreatorProfile(c)}
+                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/10 border border-white/10 shrink-0 hover:bg-white/15 transition"
+                      >
+                        <Avatar profile={c} size="w-5 h-5" />
+                        <span className="text-[11px] font-semibold">{c.display_name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {homeSub === 'reels' ? (
               <div className="px-2 pt-1">
                 {currentReel ? (
                   <div className="relative h-[calc(100vh-140px)] min-h-[520px] rounded-[28px] overflow-hidden bg-zinc-900 border border-white/10">
-                    {isVideoUrl(currentReel.media_url) ? (
-                      <video src={currentReel.media_url} autoPlay loop muted playsInline controls className="w-full h-full object-cover" />
-                    ) : (
-                      <img src={currentReel.media_url} alt="" className="w-full h-full object-cover" />
+                    <div onClick={() => handleMediaTap(currentReel)} className="w-full h-full">
+                      {isVideoUrl(currentReel.media_url) ? (
+                        <video src={currentReel.media_url} autoPlay loop muted playsInline controls className="w-full h-full object-cover" />
+                      ) : (
+                        <img src={currentReel.media_url} alt="" className="w-full h-full object-cover" />
+                      )}
+                    </div>
+                    {heartBurstId === currentReel.id && (
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-20">
+                        <Heart className="w-24 h-24 fill-rose-500 text-rose-500 animate-ping opacity-90" />
+                      </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/85 pointer-events-none" />
                     <div className="absolute top-1/2 -translate-y-1/2 left-2.5 flex flex-col gap-2">
@@ -1609,7 +1867,7 @@ export default function App() {
                     </div>
                     <span className="text-[11px] text-zinc-400 font-medium">{t.addStory}</span>
                   </button>
-                  {stories.map((s) => (
+                  {photoStories.map((s) => (
                     <button key={s.id} onClick={() => setActiveStory(s)} className="flex flex-col items-center gap-1.5 shrink-0">
                       <div className="p-[2.5px] rounded-full bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300">
                         <div className="p-[2px] rounded-full bg-[#09090b]">
@@ -1629,16 +1887,23 @@ export default function App() {
                 ) : (
                   visiblePosts.map((p) => (
                     <article key={p.id} className="relative rounded-[28px] overflow-hidden bg-zinc-900 border border-white/10 shadow-xl">
-                      {p.media_url?.startsWith('status://') ? (
-                        <div className="w-full min-h-[290px] bg-gradient-to-br from-amber-950/90 via-zinc-900 to-orange-950/80 flex flex-col items-center justify-center p-8 text-center">
-                          <Quote className="w-8 h-8 text-amber-400/50 mb-3" />
-                          <p className="text-lg font-bold leading-relaxed text-amber-50">{p.caption}</p>
-                        </div>
-                      ) : isVideoUrl(p.media_url) ? (
-                        <video src={p.media_url} controls playsInline className="w-full h-[380px] object-cover" />
-                      ) : (
-                        <img src={p.media_url} alt="" className="w-full h-[380px] object-cover" />
-                      )}
+                      <div onClick={() => handleMediaTap(p)} className="relative cursor-pointer select-none">
+                        {p.media_url?.startsWith('status://') ? (
+                          <div className="w-full min-h-[290px] bg-gradient-to-br from-amber-950/90 via-zinc-900 to-orange-950/80 flex flex-col items-center justify-center p-8 text-center">
+                            <Quote className="w-8 h-8 text-amber-400/50 mb-3" />
+                            <p className="text-lg font-bold leading-relaxed text-amber-50">{p.caption}</p>
+                          </div>
+                        ) : isVideoUrl(p.media_url) ? (
+                          <video src={p.media_url} controls playsInline className="w-full h-[380px] object-cover" />
+                        ) : (
+                          <img src={p.media_url} alt="" className="w-full h-[380px] object-cover" />
+                        )}
+                        {heartBurstId === p.id && (
+                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-20">
+                            <Heart className="w-20 h-20 fill-rose-500 text-rose-500 animate-ping opacity-90" />
+                          </div>
+                        )}
+                      </div>
                       <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/85 pointer-events-none" />
                       <button
                         onClick={() => openCreatorProfile(p.profiles)}
@@ -1767,21 +2032,37 @@ export default function App() {
         {navTab === 'inbox' && (
           <section className="px-4 pt-5 space-y-4">
             {activeChatUser ? (
-              <div className="flex flex-col h-[calc(100vh-120px)]">
-                <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div
+                style={!wallpapers[activeChatUser.id]?.startsWith('http') && wallpapers[activeChatUser.id] ? { backgroundImage: wallpapers[activeChatUser.id] } : undefined}
+                className="relative flex flex-col h-[calc(100vh-120px)] rounded-3xl overflow-hidden"
+              >
+                {wallpapers[activeChatUser.id]?.startsWith('http') && (
+                  <>
+                    <img src={wallpapers[activeChatUser.id]} alt="" className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-40" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#09090b]/80 via-[#09090b]/55 to-[#09090b]/90" />
+                  </>
+                )}
+                <div className="relative z-10 flex items-center justify-between pb-3 border-b border-white/10">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button onClick={() => setActiveChatUser(null)} className="p-2 rounded-full bg-white/10 shrink-0"><ArrowLeft className="w-4 h-4" /></button>
                     <button onClick={() => openCreatorProfile(activeChatUser)} className="flex items-center gap-2.5 text-left min-w-0">
                       <Avatar profile={activeChatUser} size="w-9 h-9" online={onlineIds.has(activeChatUser.id)} />
                       <div className="min-w-0">
                         <p className="text-sm font-bold truncate">{activeChatUser.display_name}</p>
-                        <p className={`text-[11px] truncate ${onlineIds.has(activeChatUser.id) ? 'text-emerald-400 font-medium' : 'text-zinc-400'}`}>
-                          {onlineIds.has(activeChatUser.id) ? t.activeNow : `@${activeChatUser.username}`}
+                        <p className={`text-[11px] truncate ${peerTyping ? 'text-amber-400 font-semibold animate-pulse' : onlineIds.has(activeChatUser.id) ? 'text-emerald-400 font-medium' : 'text-zinc-400'}`}>
+                          {peerTyping ? t.typing : onlineIds.has(activeChatUser.id) ? t.activeNow : `@${activeChatUser.username}`}
                         </p>
                       </div>
                     </button>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => setWallpaperModalOpen(true)}
+                      title={t.chatWallpaper}
+                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-amber-500/20 text-amber-300 flex items-center justify-center transition"
+                    >
+                      <Palette className="w-4 h-4" />
+                    </button>
                     <button
                       onClick={() => startCall(activeChatUser, false)}
                       title="Voice Call"
@@ -1799,7 +2080,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto py-4 space-y-2.5">
+                <div className="relative z-10 flex-1 overflow-y-auto py-4 space-y-2.5">
                   {messages
                     .filter((m) => (m.sender_id === session.user.id && m.receiver_id === activeChatUser.id) || (m.sender_id === activeChatUser.id && m.receiver_id === session.user.id))
                     .map((m) => {
@@ -1897,6 +2178,11 @@ export default function App() {
                                 </span>
                               )}
                             </div>
+                            {mine && (
+                              <span title={m.read ? t.seen : 'Sent'} className="self-end pb-0.5 shrink-0">
+                                <CheckCheck className={`w-3.5 h-3.5 ${m.read ? 'text-amber-400' : 'text-zinc-500'}`} />
+                              </span>
+                            )}
                           </div>
 
                           {reactMenuId === m.id && (
@@ -1913,6 +2199,13 @@ export default function App() {
                         </div>
                       );
                     })}
+                  {peerTyping && (
+                    <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white/10 w-fit text-xs text-amber-300">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce [animation-delay:0.15s]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce [animation-delay:0.3s]" />
+                    </div>
+                  )}
                 </div>
 
                 {replyTo && (
@@ -1939,7 +2232,7 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+                  <div className="relative z-10 flex items-center gap-1.5 pt-2 border-t border-white/10 bg-[#09090b]/60 backdrop-blur-md">
                     <input ref={chatPhotoRef} type="file" accept="image/*" onChange={sendChatPhoto} className="hidden" />
                     <button
                       type="button"
@@ -1960,7 +2253,7 @@ export default function App() {
                     </button>
                     <input
                       value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
+                      onChange={(e) => { setChatInput(e.target.value); emitTyping(); }}
                       onKeyDown={(e) => e.key === 'Enter' && sendDirectMessage()}
                       placeholder={sendingPhoto ? t.uploading : t.msgPlaceholder}
                       className="flex-1 px-4 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
@@ -2036,6 +2329,46 @@ export default function App() {
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t.newGroup}</span>
                   </button>
+                </div>
+                {/* 24h Mood Notes Row */}
+                <div className="flex items-start gap-4 overflow-x-auto no-scrollbar pt-3 pb-1">
+                  <button
+                    onClick={() => {
+                      if (myNote) {
+                        setNoteEmoji(myNote.media_url.slice(7) || '🎵');
+                        setNoteText(myNote.caption || '');
+                      }
+                      setNoteModalOpen(true);
+                    }}
+                    className="flex flex-col items-center gap-1 shrink-0 relative pt-4"
+                  >
+                    <span className="absolute top-0 px-2.5 py-0.5 rounded-2xl bg-zinc-800 border border-amber-400/30 text-[10px] text-amber-200 max-w-[82px] truncate shadow-md">
+                      {myNote ? `${myNote.media_url.slice(7)} ${myNote.caption}` : t.yourNote}
+                    </span>
+                    <div className="relative">
+                      <Avatar profile={profile} size="w-12 h-12 ring-2 ring-amber-400/40" />
+                      <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-amber-400 text-zinc-950 flex items-center justify-center text-[10px] font-bold">+</span>
+                    </div>
+                    <span className="text-[11px] text-zinc-400 max-w-[60px] truncate">{t.yourNote}</span>
+                  </button>
+                  {noteStories
+                    .filter((n) => n.user_id !== session.user.id)
+                    .map((n) => (
+                      <button
+                        key={n.id}
+                        onClick={() => {
+                          const cr = creators.find((c) => c.id === n.user_id) || n.profiles;
+                          if (cr) setActiveChatUser(cr);
+                        }}
+                        className="flex flex-col items-center gap-1 shrink-0 relative pt-4"
+                      >
+                        <span className="absolute top-0 px-2.5 py-0.5 rounded-2xl bg-white/15 backdrop-blur-md border border-white/15 text-[10px] text-white max-w-[86px] truncate shadow-md">
+                          {n.media_url.slice(7)} {n.caption}
+                        </span>
+                        <Avatar profile={n.profiles} size="w-12 h-12 ring-2 ring-white/20" online={onlineIds.has(n.user_id)} />
+                        <span className="text-[11px] text-zinc-300 max-w-[60px] truncate">{n.profiles?.display_name}</span>
+                      </button>
+                    ))}
                 </div>
                 {groups.length > 0 && (
                   <div className="space-y-2">
@@ -2136,6 +2469,11 @@ export default function App() {
               </div>
             </div>
 
+            {profileTab === 'saved' && !posts.some((p) => p.savedByMe) && (
+              <div className="mx-4 mt-4 rounded-2xl bg-white/5 border border-white/10 p-6 text-center text-xs text-zinc-400">
+                {t.noSaved}
+              </div>
+            )}
             <div className="px-3.5 pt-4 columns-2 gap-3 space-y-3">
               {posts
                 .filter((p) => {
@@ -2605,6 +2943,82 @@ export default function App() {
               className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-bold"
             >
               {t.createGroup}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 24h Note Modal */}
+      {noteModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-[380px] rounded-[28px] bg-[#111114] border border-amber-200/15 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <button onClick={() => setNoteModalOpen(false)} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
+              <h3 className="text-sm font-bold">{t.noteTitle}</h3>
+              <button
+                onClick={saveNote}
+                disabled={uploading}
+                className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-zinc-950 font-bold text-xs"
+              >
+                {t.shareNote}
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-1 bg-white/[0.04] p-2 rounded-2xl">
+              {NOTE_EMOJIS.map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => setNoteEmoji(em)}
+                  className={`w-9 h-9 rounded-xl text-lg flex items-center justify-center transition ${noteEmoji === em ? 'bg-amber-400/25 ring-1 ring-amber-400 scale-110' : 'opacity-70 hover:opacity-100'}`}
+                >
+                  {em}
+                </button>
+              ))}
+            </div>
+            <input
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value.slice(0, 60))}
+              placeholder={t.notePlaceholder}
+              className="w-full px-4 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-sm focus:outline-none focus:border-amber-400"
+            />
+            {myNote && (
+              <button onClick={deleteMyNote} className="w-full py-2 rounded-xl bg-rose-500/15 text-rose-400 text-xs font-semibold">
+                {t.deleteNote}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Chat Wallpaper Modal */}
+      {wallpaperModalOpen && activeChatUser && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-[380px] rounded-[28px] bg-[#111114] border border-white/15 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2"><Palette className="w-4 h-4 text-amber-400" /> {t.chatWallpaper}</h3>
+              <button onClick={() => setWallpaperModalOpen(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {WALLPAPERS.map((w) => (
+                <button
+                  key={w.id}
+                  onClick={() => setChatWallpaper(activeChatUser.id, w.bg)}
+                  style={w.bg ? { backgroundImage: w.bg } : undefined}
+                  className={`h-14 rounded-2xl bg-zinc-900 border text-[10px] font-medium flex items-end justify-center pb-1.5 ${
+                    (wallpapers[activeChatUser.id] || '') === w.bg ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-white/15'
+                  }`}
+                >
+                  {w.name}
+                </button>
+              ))}
+            </div>
+            <input ref={wallpaperFileRef} type="file" accept="image/*" onChange={handleWallpaperUpload} className="hidden" />
+            <button
+              onClick={() => wallpaperFileRef.current?.click()}
+              className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold flex items-center justify-center gap-2"
+            >
+              <ImageIcon className="w-4 h-4 text-amber-400" />
+              <span>{t.uploadPhoto}</span>
             </button>
           </div>
         </div>
