@@ -3,11 +3,43 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
 const isVideoUrl = (url = '') => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
+
+const THEMES = {
+  amber: {
+    name: 'Amber Gold',
+    dot: 'bg-amber-400',
+    glow: 'radial-gradient(circle at 50% -10%, rgba(245,158,11,0.22), transparent 55%)',
+    btn: 'from-amber-500 via-orange-400 to-amber-300',
+    shadow: 'shadow-[0_0_24px_rgba(245,158,11,0.55)]',
+  },
+  rose: {
+    name: 'Rose Pink',
+    dot: 'bg-rose-400',
+    glow: 'radial-gradient(circle at 50% -10%, rgba(244,63,94,0.24), transparent 55%)',
+    btn: 'from-rose-500 via-pink-500 to-amber-300',
+    shadow: 'shadow-[0_0_24px_rgba(244,63,94,0.55)]',
+  },
+  cyan: {
+    name: 'Neon Cyan',
+    dot: 'bg-cyan-400',
+    glow: 'radial-gradient(circle at 50% -10%, rgba(6,182,212,0.24), transparent 55%)',
+    btn: 'from-cyan-500 via-sky-400 to-indigo-400',
+    shadow: 'shadow-[0_0_24px_rgba(6,182,212,0.55)]',
+  },
+  emerald: {
+    name: 'Emerald',
+    dot: 'bg-emerald-400',
+    glow: 'radial-gradient(circle at 50% -10%, rgba(16,185,129,0.24), transparent 55%)',
+    btn: 'from-emerald-500 via-teal-400 to-lime-300',
+    shadow: 'shadow-[0_0_24px_rgba(16,185,129,0.55)]',
+  },
+};
+
 
 const TEXT = {
   en: {
@@ -88,6 +120,13 @@ const TEXT = {
     statusPost: 'Status',
     activeNow: 'Active now',
     replyingTo: 'Replying to',
+    replyStory: 'Reply to story...',
+    shareTo: 'Share to Friend',
+    copyLink: 'Copy App Link',
+    newGroup: 'New Group',
+    groupName: 'Group Name',
+    createGroup: 'Create Group',
+    groupsLabel: 'Group Chats',
   },
   my: {
     tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
@@ -167,6 +206,13 @@ const TEXT = {
     statusPost: 'စာသား',
     activeNow: 'အွန်လိုင်းရှိ',
     replyingTo: 'ပြန်ဖြေနေသည်:',
+    replyStory: 'Story ကို စာပြန်မည်...',
+    shareTo: 'သူငယ်ချင်းထံ Share မည်',
+    copyLink: 'App Link ကူးယူမည်',
+    newGroup: 'Group အသစ်',
+    groupName: 'Group နာမည်',
+    createGroup: 'Group ဖွဲ့မည်',
+    groupsLabel: 'Group များ',
   },
 };
 
@@ -275,6 +321,14 @@ function VoiceBubble({ url, mine }) {
 
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('aura_lang') || 'my');
+  const [themeKey, setThemeKey] = useState(() => localStorage.getItem('aura_theme') || 'amber');
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const theme = THEMES[themeKey] || THEMES.amber;
+  const selectTheme = (k) => {
+    setThemeKey(k);
+    localStorage.setItem('aura_theme', k);
+    setThemePickerOpen(false);
+  };
   const t = TEXT[lang] || TEXT.en;
   const toggleLang = () => {
     const next = lang === 'my' ? 'en' : 'my';
@@ -322,6 +376,8 @@ export default function App() {
   const [storyFile, setStoryFile] = useState(null);
   const [storyCaption, setStoryCaption] = useState('');
   const [activeStory, setActiveStory] = useState(null);
+  const [storyReply, setStoryReply] = useState('');
+  const [sharePost, setSharePost] = useState(null);
 
   // Comments
   const [commentPostId, setCommentPostId] = useState(null);
@@ -339,6 +395,12 @@ export default function App() {
   // Direct Chat (Inbox)
   const [messages, setMessages] = useState([]);
   const [activeChatUser, setActiveChatUser] = useState(null);
+  const [groups, setGroups] = useState([]);
+  const [groupMessages, setGroupMessages] = useState([]);
+  const [activeGroup, setActiveGroup] = useState(null);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [selectedGroupMembers, setSelectedGroupMembers] = useState(new Set());
   const [chatInput, setChatInput] = useState('');
   const [sendingPhoto, setSendingPhoto] = useState(false);
   const chatPhotoRef = useRef(null);
@@ -444,6 +506,28 @@ export default function App() {
         .order('created_at', { ascending: true })
     ]);
 
+    // Fetch Group Chats safely (if tables exist)
+    try {
+      const { data: myGroups } = await supabase
+        .from('groups')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (myGroups) {
+        setGroups(myGroups);
+        if (myGroups.length > 0) {
+          const gIds = myGroups.map((g) => g.id);
+          const { data: gMsgs } = await supabase
+            .from('group_messages')
+            .select('*, profiles:sender_id (id, display_name, username, avatar_url)')
+            .in('group_id', gIds)
+            .order('created_at', { ascending: true });
+          if (gMsgs) setGroupMessages(gMsgs);
+        } else {
+          setGroupMessages([]);
+        }
+      }
+    } catch {}
+
     if (prof) setProfile(prof);
     if (allProfiles) setCreators(allProfiles);
     if (followRows) setFollowingIds(new Set(followRows.map((f) => f.following_id)));
@@ -536,6 +620,11 @@ export default function App() {
             setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
           }
         }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'group_messages' },
+        () => fetchData(userId)
       )
       .subscribe();
 
@@ -828,6 +917,91 @@ export default function App() {
       body: '👍',
     });
     fetchData(session.user.id);
+  };
+
+  const sendStoryReply = async (textOverride) => {
+    if (!supabase || !session?.user || !activeStory || activeStory.user_id === session.user.id) return;
+    const msgText = (textOverride ?? storyReply).trim();
+    if (!msgText) return;
+    const { error } = await supabase.from('messages').insert({
+      sender_id: session.user.id,
+      receiver_id: activeStory.user_id,
+      body: `<<story:${activeStory.media_url}>>${msgText}`,
+    });
+    if (error) {
+      notify(error.message);
+      return;
+    }
+    setStoryReply('');
+    notify('Sent to Inbox! 💌');
+    fetchData(session.user.id);
+  };
+
+  const forwardPostToFriend = async (friend) => {
+    if (!supabase || !session?.user || !sharePost || !friend) return;
+    const cap = (sharePost.caption || 'Shared Post').replace(/[|>]/g, ' ').slice(0, 45);
+    const { error } = await supabase.from('messages').insert({
+      sender_id: session.user.id,
+      receiver_id: friend.id,
+      body: `<<post:${sharePost.id}|${sharePost.media_url}|${cap}>>`,
+    });
+    if (error) {
+      notify(error.message);
+      return;
+    }
+    setSharePost(null);
+    notify(`Shared to ${friend.display_name}!`);
+    fetchData(session.user.id);
+  };
+
+  const createGroup = async () => {
+    if (!supabase || !session?.user || !newGroupName.trim()) return;
+    const { data: grp, error } = await supabase
+      .from('groups')
+      .insert({ name: newGroupName.trim(), created_by: session.user.id })
+      .select()
+      .single();
+    if (error) {
+      notify('Run Group SQL in Supabase first: ' + error.message);
+      return;
+    }
+    const members = [session.user.id, ...Array.from(selectedGroupMembers)].map((uid) => ({
+      group_id: grp.id,
+      user_id: uid,
+    }));
+    await supabase.from('group_members').insert(members);
+    setNewGroupName('');
+    setSelectedGroupMembers(new Set());
+    setGroupModalOpen(false);
+    setActiveGroup(grp);
+    notify('Group created!');
+    fetchData(session.user.id);
+  };
+
+  const sendGroupMessage = async (bodyOverride) => {
+    if (!supabase || !session?.user || !activeGroup) return;
+    const text = (bodyOverride ?? chatInput).trim();
+    if (!text) return;
+    if (!bodyOverride) setChatInput('');
+    const { error } = await supabase.from('group_messages').insert({
+      group_id: activeGroup.id,
+      sender_id: session.user.id,
+      body: text,
+    });
+    if (error) {
+      notify(error.message);
+      return;
+    }
+    fetchData(session.user.id);
+  };
+
+  const deleteGroupMessage = async (msg) => {
+    if (!supabase || !session?.user || msg.sender_id !== session.user.id) return;
+    if (!window.confirm('Delete this message?')) return;
+    const { error } = await supabase.from('group_messages').delete().eq('id', msg.id).eq('sender_id', session.user.id);
+    if (error) { notify(error.message); return; }
+    setGroupMessages((prev) => prev.filter((x) => x.id !== msg.id));
+    notify('Deleted!');
   };
 
   const deleteMessage = async (msg) => {
@@ -1332,7 +1506,7 @@ export default function App() {
     <div className="min-h-screen flex justify-center bg-[#09090b] text-zinc-100">
       {toast && <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-800/95 border border-white/15 text-xs font-semibold shadow-xl">{toast}</div>}
 
-      <div className="w-full max-w-[430px] min-h-screen ambient-bg relative md:border-x md:border-white/10 pb-24">
+      <div style={{ backgroundImage: theme.glow }} className="w-full max-w-[430px] min-h-screen bg-[#09090b] relative md:border-x md:border-white/10 pb-24">
         {navTab === 'home' && (
           <section className="relative">
             <header className="sticky top-0 z-30 px-4 pt-4 pb-2 flex items-center justify-between bg-[#09090b]/80 backdrop-blur-md">
@@ -1349,6 +1523,23 @@ export default function App() {
                 ))}
               </div>
               <div className="flex items-center gap-1.5">
+                <div className="relative">
+                  <button onClick={() => setThemePickerOpen((v) => !v)} title="Aura Color" className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/15">
+                    <Palette className="w-4 h-4 text-amber-400" />
+                  </button>
+                  {themePickerOpen && (
+                    <div className="absolute right-0 mt-2 p-2 rounded-2xl bg-zinc-900/95 border border-white/15 flex items-center gap-2 shadow-2xl z-50">
+                      {Object.entries(THEMES).map(([k, th]) => (
+                        <button
+                          key={k}
+                          onClick={() => selectTheme(k)}
+                          className={`w-6 h-6 rounded-full ${th.dot} ${themeKey === k ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'} transition`}
+                          title={th.name}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <button onClick={toggleLang} title="Switch Language" className="px-2.5 h-8 rounded-full bg-white/10 text-[11px] font-semibold flex items-center gap-1 hover:bg-white/15">
                   <Globe className="w-3.5 h-3.5 text-amber-400" />
                   <span>{lang === 'my' ? 'MY' : 'EN'}</span>
@@ -1478,7 +1669,7 @@ export default function App() {
                           <MessageCircle className="w-5 h-5" />
                           <span>{p.commentCount}</span>
                         </button>
-                        <button onClick={() => { navigator.clipboard?.writeText(window.location.href); notify('Link copied!'); }} className="flex flex-col items-center text-[11px] font-semibold">
+                        <button onClick={() => setSharePost(p)} className="flex flex-col items-center text-[11px] font-semibold">
                           <Send className="w-4 h-4" />
                         </button>
                       </div>
@@ -1652,17 +1843,54 @@ export default function App() {
                                   {replySnippet}
                                 </div>
                               )}
-                              {isImg ? (
-                                <a href={cleanBody.slice(5)} target="_blank" rel="noreferrer" className="block rounded-2xl overflow-hidden border border-white/15">
-                                  <img src={cleanBody.slice(5)} alt="" className="max-h-60 object-cover" />
-                                </a>
-                              ) : isVoice ? (
-                                <VoiceBubble url={cleanBody.slice(7)} mine={mine} />
-                              ) : (
-                                <div className={`px-3.5 py-2 rounded-2xl text-xs ${cleanBody === '👍' ? 'text-2xl bg-transparent px-1' : mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
-                                  {cleanBody}
-                                </div>
-                              )}
+                              {(() => {
+                                const storyMatch = cleanBody?.match(/^<<story:([^>]+)>>(.*)$/s);
+                                const postMatch = cleanBody?.match(/^<<post:([^|]+)\|([^|]+)\|([^>]*)>>$/s);
+                                if (storyMatch) {
+                                  return (
+                                    <div className="space-y-1">
+                                      <div className="rounded-2xl overflow-hidden border border-amber-400/30 w-32 h-40 relative">
+                                        <img src={storyMatch[1]} alt="" className="w-full h-full object-cover" />
+                                        <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/65 text-[9px] text-amber-300">Story</span>
+                                      </div>
+                                      <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                                        {storyMatch[2]}
+                                      </div>
+                                    </div>
+                                  );
+                                }
+                                if (postMatch) {
+                                  return (
+                                    <div className="rounded-2xl overflow-hidden bg-white/[0.06] border border-white/15 w-48">
+                                      {postMatch[2].startsWith('status://') ? (
+                                        <div className="p-4 bg-gradient-to-br from-amber-950 to-zinc-900 text-xs font-semibold text-amber-100">{postMatch[3]}</div>
+                                      ) : isVideoUrl(postMatch[2]) ? (
+                                        <video src={postMatch[2]} controls playsInline className="w-full h-36 object-cover" />
+                                      ) : (
+                                        <img src={postMatch[2]} alt="" className="w-full h-36 object-cover" />
+                                      )}
+                                      {!postMatch[2].startsWith('status://') && (
+                                        <p className="px-3 py-2 text-[11px] text-zinc-200 truncate">{postMatch[3]}</p>
+                                      )}
+                                    </div>
+                                  );
+                                }
+                                if (isImg) {
+                                  return (
+                                    <a href={cleanBody.slice(5)} target="_blank" rel="noreferrer" className="block rounded-2xl overflow-hidden border border-white/15">
+                                      <img src={cleanBody.slice(5)} alt="" className="max-h-60 object-cover" />
+                                    </a>
+                                  );
+                                }
+                                if (isVoice) {
+                                  return <VoiceBubble url={cleanBody.slice(7)} mine={mine} />;
+                                }
+                                return (
+                                  <div className={`px-3.5 py-2 rounded-2xl text-xs ${cleanBody === '👍' || cleanBody === '❤️' ? 'text-2xl bg-transparent px-1' : mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                                    {cleanBody}
+                                  </div>
+                                );
+                              })()}
                               {reaction && (
                                 <span className={`absolute -bottom-2.5 ${mine ? 'left-1' : 'right-1'} px-1.5 py-0.5 rounded-full bg-zinc-900 border border-white/15 text-[11px] shadow`}>
                                   {reaction}
@@ -1749,9 +1977,82 @@ export default function App() {
                   </div>
                 )}
               </div>
+            ) : activeGroup ? (
+              <div className="flex flex-col h-[calc(100vh-120px)]">
+                <div className="flex items-center gap-3 pb-3 border-b border-white/10">
+                  <button onClick={() => setActiveGroup(null)} className="p-2 rounded-full bg-white/10"><ArrowLeft className="w-4 h-4" /></button>
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 flex items-center justify-center font-bold text-sm text-white">
+                    {activeGroup.name[0].toUpperCase()}
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold">{activeGroup.name}</p>
+                    <p className="text-[11px] text-zinc-400">{t.groupsLabel}</p>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto py-4 space-y-2.5">
+                  {groupMessages
+                    .filter((m) => m.group_id === activeGroup.id)
+                    .map((m) => {
+                      const mine = m.sender_id === session.user.id;
+                      return (
+                        <div key={m.id} className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
+                          {!mine && <Avatar profile={m.profiles} size="w-7 h-7" />}
+                          {mine && (
+                            <button onClick={() => deleteGroupMessage(m)} className="p-1 text-zinc-500 hover:text-rose-400">
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <div className="max-w-[75%]">
+                            {!mine && <p className="text-[10px] text-amber-400 mb-0.5 px-1">{m.profiles?.display_name}</p>}
+                            <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                              {m.body}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+                <div className="flex items-center gap-2 pt-2 border-t border-white/10">
+                  <input
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && sendGroupMessage()}
+                    placeholder={t.msgPlaceholder}
+                    className="flex-1 px-4 py-2.5 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
+                  />
+                  <button onClick={() => sendGroupMessage()} className="p-2.5 rounded-full bg-amber-500 text-white shrink-0">
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             ) : (
               <>
-                <h2 className="text-lg font-bold">{t.dmTitle}</h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold">{t.dmTitle}</h2>
+                  <button
+                    onClick={() => setGroupModalOpen(true)}
+                    className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold flex items-center gap-1.5 text-amber-300"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t.newGroup}</span>
+                  </button>
+                </div>
+                {groups.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">{t.groupsLabel}</p>
+                    {groups.map((g) => (
+                      <button key={g.id} onClick={() => setActiveGroup(g)} className="w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-amber-500/10 hover:bg-amber-500/15 border border-amber-400/20 transition">
+                        <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 flex items-center justify-center font-bold text-white shrink-0">
+                          {g.name[0].toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold truncate">{g.name}</p>
+                          <p className="text-xs text-amber-300/80 truncate">{t.tapChat}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {creators.length === 0 ? (
                   <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center text-xs text-zinc-400">{t.noUsers}</div>
                 ) : (
@@ -1889,7 +2190,7 @@ export default function App() {
             ))}
 
             <div className="relative -top-5">
-              <button onClick={() => setCreateOpen(true)} className="w-14 h-14 rounded-full bg-gradient-to-tr from-amber-500 via-orange-400 to-amber-300 text-white flex items-center justify-center shadow-[0_0_24px_rgba(245,158,11,0.55)] ring-4 ring-[#09090b]">
+              <button onClick={() => setCreateOpen(true)} className={`w-14 h-14 rounded-full bg-gradient-to-tr ${theme.btn} text-white flex items-center justify-center ${theme.shadow} ring-4 ring-[#09090b]`}>
                 <Plus className="w-7 h-7" />
               </button>
             </div>
@@ -2125,6 +2426,23 @@ export default function App() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
               {activeStory.caption && <p className="relative z-10 text-sm text-white">{activeStory.caption}</p>}
             </div>
+            {activeStory.user_id !== session.user.id && (
+              <div className="p-3 border-t border-white/10 flex items-center gap-2 bg-zinc-950/80">
+                <input
+                  value={storyReply}
+                  onChange={(e) => setStoryReply(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && sendStoryReply()}
+                  placeholder={t.replyStory}
+                  className="flex-1 px-3.5 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
+                />
+                <button onClick={() => sendStoryReply('❤️')} className="p-2 rounded-full bg-white/10 hover:bg-rose-500/20 text-rose-400">
+                  <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
+                </button>
+                <button onClick={() => sendStoryReply()} className="p-2 rounded-full bg-amber-500 text-white">
+                  <Send className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -2202,6 +2520,92 @@ export default function App() {
                 </button>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Share Post to Friend Modal */}
+      {sharePost && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-[390px] rounded-[28px] bg-zinc-900 border border-white/10 p-5 space-y-3 max-h-[70vh] flex flex-col">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">{t.shareTo}</h3>
+              <button onClick={() => setSharePost(null)}><X className="w-5 h-5" /></button>
+            </div>
+            <button
+              onClick={() => { navigator.clipboard?.writeText(window.location.href); setSharePost(null); notify('Link copied!'); }}
+              className="w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-semibold"
+            >
+              {t.copyLink}
+            </button>
+            <div className="flex-1 overflow-y-auto space-y-2">
+              {creators.map((c) => (
+                <div key={c.id} className="flex items-center justify-between p-2.5 rounded-2xl bg-white/5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar profile={c} size="w-9 h-9" online={onlineIds.has(c.id)} />
+                    <span className="text-xs font-semibold truncate">{c.display_name}</span>
+                  </div>
+                  <button
+                    onClick={() => forwardPostToFriend(c)}
+                    className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-semibold shrink-0"
+                  >
+                    {t.send}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Group Modal */}
+      {groupModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-[390px] rounded-[28px] bg-zinc-900 border border-white/10 p-5 space-y-4 max-h-[75vh] flex flex-col">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">{t.newGroup}</h3>
+              <button onClick={() => setGroupModalOpen(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <input
+              value={newGroupName}
+              onChange={(e) => setNewGroupName(e.target.value)}
+              placeholder={t.groupName}
+              className="w-full px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-amber-400"
+            />
+            <div className="flex-1 overflow-y-auto space-y-2">
+              {creators.map((c) => {
+                const picked = selectedGroupMembers.has(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGroupMembers((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(c.id)) next.delete(c.id);
+                        else next.add(c.id);
+                        return next;
+                      });
+                    }}
+                    className={`w-full flex items-center justify-between p-2.5 rounded-2xl border transition ${
+                      picked ? 'bg-amber-500/15 border-amber-400/50' : 'bg-white/5 border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Avatar profile={c} size="w-8 h-8" />
+                      <span className="text-xs font-semibold">{c.display_name}</span>
+                    </div>
+                    {picked && <Check className="w-4 h-4 text-amber-400" />}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={createGroup}
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-bold"
+            >
+              {t.createGroup}
+            </button>
           </div>
         </div>
       )}
