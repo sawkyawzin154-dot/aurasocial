@@ -3,7 +3,7 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
@@ -177,6 +177,88 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs' }) {
   return (
     <div className={`${size} rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 text-white ${textSize} font-bold flex items-center justify-center shrink-0`}>
       {(profile?.display_name || 'A')[0].toUpperCase()}
+    </div>
+  );
+}
+
+
+const WAVE_BARS = [35, 65, 45, 85, 55, 95, 70, 40, 80, 60, 90, 50, 75, 45, 60, 35, 70, 50];
+
+function VoiceBubble({ url, mine }) {
+  const audioRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [current, setCurrent] = useState(0);
+
+  const toggle = async () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (playing) {
+      el.pause();
+      setPlaying(false);
+    } else {
+      try {
+        await el.play();
+        setPlaying(true);
+      } catch {
+        setPlaying(false);
+      }
+    }
+  };
+
+  const fmt = (s) => {
+    if (!s || !isFinite(s)) return '0:00';
+    const sec = Math.round(s);
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  };
+
+  const progress = duration > 0 ? current / duration : 0;
+
+  return (
+    <div
+      className={`flex items-center gap-2.5 px-3 py-2 rounded-full min-w-[205px] ${
+        mine
+          ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-[0_6px_20px_rgba(245,158,11,0.28)]'
+          : 'bg-white/10 border border-white/15 text-zinc-100 backdrop-blur-md'
+      }`}
+    >
+      <audio
+        ref={audioRef}
+        src={url}
+        preload="metadata"
+        playsInline
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
+        onEnded={() => { setPlaying(false); setCurrent(0); }}
+      />
+      <button
+        type="button"
+        onClick={toggle}
+        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition active:scale-95 ${
+          mine ? 'bg-white text-orange-500' : 'bg-amber-400 text-zinc-950'
+        }`}
+      >
+        {playing ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
+      </button>
+      <div className="flex items-center gap-[2.5px] h-6 flex-1">
+        {WAVE_BARS.map((h, i) => {
+          const active = i / WAVE_BARS.length <= progress;
+          return (
+            <span
+              key={i}
+              style={{ height: `${h}%` }}
+              className={`w-[2.5px] rounded-full transition-all ${
+                mine
+                  ? active || playing ? 'bg-white' : 'bg-white/45'
+                  : active || playing ? 'bg-amber-400' : 'bg-zinc-500'
+              }`}
+            />
+          );
+        })}
+      </div>
+      <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${mine ? 'text-white/95' : 'text-zinc-300'}`}>
+        {fmt(playing ? current : duration)}
+      </span>
     </div>
   );
 }
@@ -608,8 +690,10 @@ export default function App() {
     if (!activeChatUser || recording) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
-      const mr = new MediaRecorder(stream, { mimeType: mime });
+      const candidates = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+      const mime = candidates.find((c) => MediaRecorder.isTypeSupported(c)) || '';
+      const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const actualMime = mr.mimeType || mime || 'audio/mp4';
       audioChunksRef.current = [];
       mr.ondataavailable = (ev) => {
         if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
@@ -617,10 +701,10 @@ export default function App() {
       mr.onstop = async () => {
         stream.getTracks().forEach((tr) => tr.stop());
         if (audioChunksRef.current.length === 0) return;
-        const ext = mime.includes('mp4') ? 'm4a' : 'webm';
-        const blob = new Blob(audioChunksRef.current, { type: mime });
+        const ext = actualMime.includes('mp4') ? 'm4a' : 'webm';
+        const blob = new Blob(audioChunksRef.current, { type: actualMime });
         const path = `${session.user.id}/voice_${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from('media').upload(path, blob);
+        const { error: upErr } = await supabase.storage.from('media').upload(path, blob, { contentType: actualMime });
         if (upErr) {
           notify(upErr.message);
           return;
@@ -1429,9 +1513,7 @@ export default function App() {
                               <img src={m.body.slice(5)} alt="" className="max-h-60 object-cover" />
                             </a>
                           ) : isVoice ? (
-                            <div className={`px-2.5 py-2 rounded-2xl ${mine ? 'bg-amber-500/25 border border-amber-400/40' : 'bg-white/10 border border-white/10'}`}>
-                              <audio controls src={m.body.slice(7)} className="h-8 w-52" />
-                            </div>
+                            <VoiceBubble url={m.body.slice(7)} mine={mine} />
                           ) : (
                             <div className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs ${m.body === '👍' ? 'text-2xl bg-transparent px-1' : mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
                               {m.body}
@@ -1907,7 +1989,7 @@ export default function App() {
           {callState.video && callState.status !== 'incoming' && (
             <div className="relative w-full max-w-[380px] flex-1 my-4 rounded-3xl overflow-hidden bg-zinc-900 border border-white/10">
               <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
-              <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 w-24 h-36 rounded-2xl object-cover border-2 border-amber-400/60 bg-black" />
+              <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 w-24 h-36 rounded-2xl object-cover border-2 border-amber-400/60 bg-black scale-x-[-1]" />
             </div>
           )}
 
