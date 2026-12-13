@@ -3,7 +3,7 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
@@ -85,6 +85,9 @@ const TEXT = {
     accept: 'Accept',
     decline: 'Decline',
     voiceMsg: 'Voice Message',
+    statusPost: 'Status',
+    activeNow: 'Active now',
+    replyingTo: 'Replying to',
   },
   my: {
     tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
@@ -161,22 +164,29 @@ const TEXT = {
     accept: 'ကိုင်မည်',
     decline: 'ချမည်',
     voiceMsg: 'အသံဖိုင်',
+    statusPost: 'စာသား',
+    activeNow: 'အွန်လိုင်းရှိ',
+    replyingTo: 'ပြန်ဖြေနေသည်:',
   },
 };
 
-function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs' }) {
-  if (profile?.avatar_url) {
-    return (
-      <img
-        src={profile.avatar_url}
-        alt={profile.display_name || ''}
-        className={`${size} rounded-full object-cover shrink-0`}
-      />
-    );
-  }
+function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = false }) {
   return (
-    <div className={`${size} rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 text-white ${textSize} font-bold flex items-center justify-center shrink-0`}>
-      {(profile?.display_name || 'A')[0].toUpperCase()}
+    <div className="relative inline-block shrink-0">
+      {profile?.avatar_url ? (
+        <img
+          src={profile.avatar_url}
+          alt={profile.display_name || ''}
+          className={`${size} rounded-full object-cover`}
+        />
+      ) : (
+        <div className={`${size} rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 text-white ${textSize} font-bold flex items-center justify-center`}>
+          {(profile?.display_name || 'A')[0].toUpperCase()}
+        </div>
+      )}
+      {online && (
+        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#09090b]" />
+      )}
     </div>
   );
 }
@@ -356,6 +366,14 @@ export default function App() {
 
   // Search
   const [friendSearch, setFriendSearch] = useState('');
+  const [onlineIds, setOnlineIds] = useState(new Set());
+  const [msgReactions, setMsgReactions] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('aura_reactions') || '{}'); } catch { return {}; }
+  });
+  const [reactMenuId, setReactMenuId] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
+  const ringTimerRef = useRef(null);
+  const reactChannelRef = useRef(null);
 
   const notify = (msg) => {
     setToast(msg);
@@ -542,6 +560,71 @@ export default function App() {
     setMicMuted(false);
     setCamOff(false);
   }, []);
+
+  // Online Presence + Live Emoji Reactions
+  useEffect(() => {
+    if (!supabase || !session?.user) return;
+    const myId = session.user.id;
+
+    const presCh = supabase.channel('aura-presence', { config: { presence: { key: myId } } });
+    presCh
+      .on('presence', { event: 'sync' }, () => {
+        const state = presCh.presenceState();
+        setOnlineIds(new Set(Object.keys(state)));
+      })
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await presCh.track({ online_at: new Date().toISOString() });
+        }
+      });
+
+    const reactCh = supabase.channel('aura-reactions', { config: { broadcast: { self: false } } });
+    reactChannelRef.current = reactCh;
+    reactCh.on('broadcast', { event: 'react' }, ({ payload }) => {
+      setMsgReactions((prev) => {
+        const next = { ...prev, [payload.msgId]: payload.emoji };
+        localStorage.setItem('aura_reactions', JSON.stringify(next));
+        return next;
+      });
+    }).subscribe();
+
+    return () => {
+      supabase.removeChannel(presCh);
+      supabase.removeChannel(reactCh);
+      reactChannelRef.current = null;
+    };
+  }, [session]);
+
+  // Web Audio In-App Call Ringtone
+  useEffect(() => {
+    const playChime = () => {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        [523.25, 659.25].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.16);
+          osc.stop(ctx.currentTime + idx * 0.16 + 0.36);
+        });
+      } catch {}
+    };
+
+    if (callState?.status === 'incoming') {
+      playChime();
+      ringTimerRef.current = setInterval(playChime, 1800);
+    } else {
+      clearInterval(ringTimerRef.current);
+    }
+    return () => clearInterval(ringTimerRef.current);
+  }, [callState?.status]);
 
   useEffect(() => {
     if (!supabase || !session?.user) return;
@@ -815,16 +898,21 @@ export default function App() {
 
   const handlePublish = async () => {
     if (!supabase || !session?.user) return;
-    if (!newFile) {
+    if (newType === 'status') {
+      if (!newCaption.trim()) {
+        notify('Please write something for your status.');
+        return;
+      }
+    } else if (!newFile) {
       notify('Please select an image or video file.');
       return;
     }
     setUploading(true);
     try {
-      const publicUrl = await uploadMedia(newFile, 'post');
+      const publicUrl = newType === 'status' ? 'status://amber' : await uploadMedia(newFile, 'post');
       const { error } = await supabase.from('posts').insert({
         user_id: session.user.id,
-        type: newType,
+        type: newType === 'status' ? 'photo' : newType,
         caption: newCaption,
         media_url: publicUrl,
       });
@@ -1004,8 +1092,13 @@ export default function App() {
 
   const sendDirectMessage = async () => {
     if (!supabase || !session?.user || !activeChatUser || !chatInput.trim()) return;
-    const text = chatInput.trim();
+    const raw = chatInput.trim();
+    const quoteSnippet = replyTo
+      ? (replyTo.body?.startsWith('[img]') ? '📷 Photo' : replyTo.body?.startsWith('[voice]') ? '🎙️ Voice' : replyTo.body.replace(/^<<reply:[^>]+>>/, '').slice(0, 45))
+      : '';
+    const text = replyTo ? `<<reply:${quoteSnippet}>>${raw}` : raw;
     setChatInput('');
+    setReplyTo(null);
     const { error } = await supabase.from('messages').insert({
       sender_id: session.user.id,
       receiver_id: activeChatUser.id,
@@ -1016,6 +1109,22 @@ export default function App() {
       return;
     }
     fetchData(session.user.id);
+  };
+
+  const reactToMessage = async (msgId, emoji) => {
+    setReactMenuId(null);
+    setMsgReactions((prev) => {
+      const next = { ...prev, [msgId]: prev[msgId] === emoji ? '' : emoji };
+      localStorage.setItem('aura_reactions', JSON.stringify(next));
+      return next;
+    });
+    if (reactChannelRef.current) {
+      await reactChannelRef.current.send({
+        type: 'broadcast',
+        event: 'react',
+        payload: { msgId, emoji },
+      });
+    }
   };
 
   const sendChatPhoto = async (e) => {
@@ -1329,7 +1438,12 @@ export default function App() {
                 ) : (
                   visiblePosts.map((p) => (
                     <article key={p.id} className="relative rounded-[28px] overflow-hidden bg-zinc-900 border border-white/10 shadow-xl">
-                      {isVideoUrl(p.media_url) ? (
+                      {p.media_url?.startsWith('status://') ? (
+                        <div className="w-full min-h-[290px] bg-gradient-to-br from-amber-950/90 via-zinc-900 to-orange-950/80 flex flex-col items-center justify-center p-8 text-center">
+                          <Quote className="w-8 h-8 text-amber-400/50 mb-3" />
+                          <p className="text-lg font-bold leading-relaxed text-amber-50">{p.caption}</p>
+                        </div>
+                      ) : isVideoUrl(p.media_url) ? (
                         <video src={p.media_url} controls playsInline className="w-full h-[380px] object-cover" />
                       ) : (
                         <img src={p.media_url} alt="" className="w-full h-[380px] object-cover" />
@@ -1368,9 +1482,11 @@ export default function App() {
                           <Send className="w-4 h-4" />
                         </button>
                       </div>
-                      <div className="absolute bottom-4 left-4 right-16">
-                        <p className="text-xs text-white/95 line-clamp-2">{p.caption}</p>
-                      </div>
+                      {!p.media_url?.startsWith('status://') && (
+                        <div className="absolute bottom-4 left-4 right-16">
+                          <p className="text-xs text-white/95 line-clamp-2">{p.caption}</p>
+                        </div>
+                      )}
                     </article>
                   ))
                 )}
@@ -1431,7 +1547,7 @@ export default function App() {
                 return (
                   <div key={c.id} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-white/5 border border-white/10">
                     <button onClick={() => openCreatorProfile(c)} className="flex items-center gap-3 min-w-0 text-left">
-                      <Avatar profile={c} size="w-10 h-10" />
+                      <Avatar profile={c} size="w-10 h-10" online={onlineIds.has(c.id)} />
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate">{c.display_name}</p>
                         <p className="text-xs text-zinc-400 truncate">@{c.username}</p>
@@ -1465,10 +1581,12 @@ export default function App() {
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button onClick={() => setActiveChatUser(null)} className="p-2 rounded-full bg-white/10 shrink-0"><ArrowLeft className="w-4 h-4" /></button>
                     <button onClick={() => openCreatorProfile(activeChatUser)} className="flex items-center gap-2.5 text-left min-w-0">
-                      <Avatar profile={activeChatUser} size="w-9 h-9" />
+                      <Avatar profile={activeChatUser} size="w-9 h-9" online={onlineIds.has(activeChatUser.id)} />
                       <div className="min-w-0">
                         <p className="text-sm font-bold truncate">{activeChatUser.display_name}</p>
-                        <p className="text-[11px] text-zinc-400 truncate">@{activeChatUser.username}</p>
+                        <p className={`text-[11px] truncate ${onlineIds.has(activeChatUser.id) ? 'text-emerald-400 font-medium' : 'text-zinc-400'}`}>
+                          {onlineIds.has(activeChatUser.id) ? t.activeNow : `@${activeChatUser.username}`}
+                        </p>
                       </div>
                     </button>
                   </div>
@@ -1497,32 +1615,87 @@ export default function App() {
                       const mine = m.sender_id === session.user.id;
                       const isImg = m.body?.startsWith('[img]');
                       const isVoice = m.body?.startsWith('[voice]');
+                      const replyMatch = m.body?.match(/^<<reply:([^>]+)>>(.*)$/s);
+                      const replySnippet = replyMatch ? replyMatch[1] : null;
+                      const cleanBody = replyMatch ? replyMatch[2] : m.body;
+                      const reaction = msgReactions[m.id];
                       return (
-                        <div key={m.id} className={`flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
-                          {mine && (
+                        <div key={m.id} className="space-y-1">
+                          <div className={`flex items-center gap-1 ${mine ? 'justify-end' : 'justify-start'}`}>
+                            {mine && (
+                              <button
+                                onClick={() => deleteMessage(m)}
+                                title="Delete message"
+                                className="p-1 rounded-full text-zinc-500 hover:text-rose-400 transition shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
-                              onClick={() => deleteMessage(m)}
-                              title="Delete message"
-                              className="p-1.5 rounded-full text-zinc-500 hover:text-rose-400 hover:bg-white/5 transition shrink-0"
+                              onClick={() => setReplyTo(m)}
+                              title="Reply"
+                              className={`p-1 rounded-full text-zinc-500 hover:text-amber-400 transition shrink-0 ${mine ? '' : 'order-last'}`}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Reply className="w-3.5 h-3.5" />
                             </button>
-                          )}
-                          {isImg ? (
-                            <a href={m.body.slice(5)} target="_blank" rel="noreferrer" className="max-w-[70%] rounded-2xl overflow-hidden border border-white/15">
-                              <img src={m.body.slice(5)} alt="" className="max-h-60 object-cover" />
-                            </a>
-                          ) : isVoice ? (
-                            <VoiceBubble url={m.body.slice(7)} mine={mine} />
-                          ) : (
-                            <div className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs ${m.body === '👍' ? 'text-2xl bg-transparent px-1' : mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
-                              {m.body}
+                            <button
+                              onClick={() => setReactMenuId((id) => (id === m.id ? null : m.id))}
+                              title="React"
+                              className={`p-1 rounded-full text-zinc-500 hover:text-amber-400 transition shrink-0 ${mine ? '' : 'order-last'}`}
+                            >
+                              <SmilePlus className="w-3.5 h-3.5" />
+                            </button>
+
+                            <div className="relative max-w-[72%]">
+                              {replySnippet && (
+                                <div className={`mb-1 px-3 py-1 rounded-xl bg-white/5 border-l-2 border-amber-400 text-[10px] text-zinc-400 truncate ${mine ? 'text-right' : ''}`}>
+                                  {replySnippet}
+                                </div>
+                              )}
+                              {isImg ? (
+                                <a href={cleanBody.slice(5)} target="_blank" rel="noreferrer" className="block rounded-2xl overflow-hidden border border-white/15">
+                                  <img src={cleanBody.slice(5)} alt="" className="max-h-60 object-cover" />
+                                </a>
+                              ) : isVoice ? (
+                                <VoiceBubble url={cleanBody.slice(7)} mine={mine} />
+                              ) : (
+                                <div className={`px-3.5 py-2 rounded-2xl text-xs ${cleanBody === '👍' ? 'text-2xl bg-transparent px-1' : mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                                  {cleanBody}
+                                </div>
+                              )}
+                              {reaction && (
+                                <span className={`absolute -bottom-2.5 ${mine ? 'left-1' : 'right-1'} px-1.5 py-0.5 rounded-full bg-zinc-900 border border-white/15 text-[11px] shadow`}>
+                                  {reaction}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {reactMenuId === m.id && (
+                            <div className={`flex gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+                              <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-900 border border-white/15 shadow-xl">
+                                {['❤️', '😂', '😮', '😢', '👍'].map((em) => (
+                                  <button key={em} onClick={() => reactToMessage(m.id, em)} className="text-sm hover:scale-125 transition">
+                                    {em}
+                                  </button>
+                                ))}
+                              </div>
                             </div>
                           )}
                         </div>
                       );
                     })}
                 </div>
+
+                {replyTo && (
+                  <div className="flex items-center justify-between px-3 py-1.5 mb-1 rounded-2xl bg-white/5 border-l-2 border-amber-400 text-[11px] text-zinc-300">
+                    <span className="truncate">
+                      <strong className="text-amber-400">{t.replyingTo}</strong>{' '}
+                      {replyTo.body?.startsWith('[img]') ? '📷 Photo' : replyTo.body?.startsWith('[voice]') ? '🎙️ Voice' : replyTo.body.replace(/^<<reply:[^>]+>>/, '')}
+                    </span>
+                    <button onClick={() => setReplyTo(null)} className="ml-2 text-zinc-400 hover:text-white"><X className="w-3.5 h-3.5" /></button>
+                  </div>
+                )}
 
                 {/* Messenger-style Bottom Bar */}
                 {recording ? (
@@ -1589,7 +1762,7 @@ export default function App() {
                       const preview = lastMsg ? (lastMsg.body?.startsWith('[img]') ? '📷 Photo' : lastMsg.body?.startsWith('[voice]') ? '🎙️ ' + t.voiceMsg : lastMsg.body) : t.tapChat;
                       return (
                         <button key={c.id} onClick={() => setActiveChatUser(c)} className="w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
-                          <Avatar profile={c} size="w-11 h-11" />
+                          <Avatar profile={c} size="w-11 h-11" online={onlineIds.has(c.id)} />
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold truncate">{c.display_name}</p>
                             <p className="text-xs text-zinc-400 truncate">{preview}</p>
@@ -1673,7 +1846,11 @@ export default function App() {
                 })
                 .map((p) => (
                   <div key={p.id} className="relative break-inside-avoid rounded-2xl overflow-hidden bg-zinc-900 border border-white/10">
-                    {isVideoUrl(p.media_url) ? (
+                    {p.media_url?.startsWith('status://') ? (
+                      <div className="w-full h-44 bg-gradient-to-br from-amber-950/90 via-zinc-900 to-orange-950/80 p-4 flex items-center justify-center text-center">
+                        <p className="text-xs font-semibold text-amber-100 line-clamp-5">{p.caption}</p>
+                      </div>
+                    ) : isVideoUrl(p.media_url) ? (
                       <video src={p.media_url} className="w-full h-44 object-cover" />
                     ) : (
                       <img src={p.media_url} alt="" className="w-full h-44 object-cover" />
@@ -1819,10 +1996,11 @@ export default function App() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 p-1 rounded-2xl bg-white/[0.04] border border-white/10">
+            <div className="grid grid-cols-3 p-1 rounded-2xl bg-white/[0.04] border border-white/10">
               {[
                 { id: 'photo', label: t.photo, Icon: ImageIcon },
                 { id: 'reel', label: t.reel, Icon: Video },
+                { id: 'status', label: t.statusPost, Icon: Type },
               ].map(({ id, label, Icon }) => (
                 <button
                   key={id}
@@ -1839,6 +2017,7 @@ export default function App() {
             </div>
 
             <input ref={postFileRef} type="file" accept="image/*,video/*" onChange={(e) => setNewFile(e.target.files?.[0] || null)} className="hidden" />
+            {newType !== 'status' && (
             <div
               onClick={() => postFileRef.current?.click()}
               className="relative h-52 rounded-2xl bg-gradient-to-b from-white/[0.05] to-white/[0.02] border border-white/10 overflow-hidden flex items-center justify-center cursor-pointer group"
@@ -1862,6 +2041,7 @@ export default function App() {
                 </div>
               )}
             </div>
+            )}
 
             <textarea
               rows="2"
