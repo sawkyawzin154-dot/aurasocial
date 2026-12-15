@@ -148,6 +148,11 @@ const TEXT = {
     uploadPhoto: 'Upload Custom Photo',
     searchAll: 'Search people or posts...',
     noSaved: 'No saved posts yet. Tap the Bookmark icon on any post!',
+    changedWp: 'changed the chat wallpaper',
+    videoCallLabel: 'Video Call',
+    voiceCallLabel: 'Voice Call',
+    missedCallLabel: 'Missed Call',
+    callAgain: 'Tap to call back',
   },
   my: {
     tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
@@ -245,6 +250,11 @@ const TEXT = {
     uploadPhoto: 'ဓာတ်ပုံ ရွေးထည့်မည်',
     searchAll: 'လူနာမည် သို့ Post စာသား ရှာပါ...',
     noSaved: 'သိမ်းထားတဲ့ Post မရှိသေးပါ။ Post ပေါ်က Bookmark ကို နှိပ်သိမ်းနိုင်ပါတယ်!',
+    changedWp: 'က စကားပြောခန်း နောက်ခံပုံကို ပြောင်းလဲခဲ့သည်',
+    videoCallLabel: 'Video Call',
+    voiceCallLabel: 'Voice Call',
+    missedCallLabel: 'ဖုန်းခေါ်ဆိုမှု မကိုင်လိုက်ပါ',
+    callAgain: 'ပြန်ခေါ်ရန် နှိပ်ပါ',
   },
 };
 
@@ -952,10 +962,12 @@ export default function App() {
       }
     };
     pc.ontrack = (ev) => {
-      const stream = ev.streams?.[0] || new MediaStream([ev.track]);
-      remoteStreamRef.current = stream;
+      if (!remoteStreamRef.current) remoteStreamRef.current = new MediaStream();
+      if (!remoteStreamRef.current.getTracks().some((t) => t.id === ev.track.id)) {
+        remoteStreamRef.current.addTrack(ev.track);
+      }
       if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = stream;
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
         remoteVideoRef.current.play?.().catch(() => {});
       }
     };
@@ -1049,14 +1061,29 @@ export default function App() {
   };
 
   const endCall = async () => {
-    if (callState?.peer?.id && callChannelRef.current) {
+    const peerId = callState?.peer?.id;
+    const wasConnected = callState?.status === 'connected';
+    const wasCalling = callState?.status === 'calling';
+    const wasVideo = !!callState?.video;
+    const secs = callSeconds;
+    if (peerId && callChannelRef.current) {
       await callChannelRef.current.send({
         type: 'broadcast',
         event: 'call-signal',
-        payload: { type: 'hangup', to: callState.peer.id },
+        payload: { type: 'hangup', to: peerId },
       });
     }
     cleanupCall();
+    if (supabase && session?.user && peerId && (wasConnected || wasCalling)) {
+      const kind = wasConnected ? 'ended' : 'missed';
+      const media = wasVideo ? 'video' : 'voice';
+      await supabase.from('messages').insert({
+        sender_id: session.user.id,
+        receiver_id: peerId,
+        body: `<<call:${kind}|${media}|${secs}>>`,
+      });
+      fetchData(session.user.id);
+    }
   };
 
   const toggleMicMute = () => {
@@ -1472,13 +1499,21 @@ export default function App() {
     });
   };
 
-  const setChatWallpaper = (chatId, value) => {
+  const setChatWallpaper = async (chatId, value) => {
     setWallpapers((prev) => {
       const next = { ...prev, [chatId]: value };
       localStorage.setItem('aura_wallpapers', JSON.stringify(next));
       return next;
     });
     setWallpaperModalOpen(false);
+    if (supabase && session?.user && chatId) {
+      await supabase.from('messages').insert({
+        sender_id: session.user.id,
+        receiver_id: chatId,
+        body: `<<wallpaper:${value}>>`,
+      });
+      fetchData(session.user.id);
+    }
   };
 
   const handleWallpaperUpload = async (e) => {
@@ -2150,19 +2185,27 @@ export default function App() {
         )}
 
         {navTab === 'inbox' && (
-          <section className="px-4 pt-5 space-y-4">
-            {activeChatUser ? (
+          <section className={activeChatUser ? '' : 'px-4 pt-5 space-y-4'}>
+            {activeChatUser ? (() => {
+              const threadMsgs = messages.filter(
+                (m) =>
+                  (m.sender_id === session.user.id && m.receiver_id === activeChatUser.id) ||
+                  (m.sender_id === activeChatUser.id && m.receiver_id === session.user.id)
+              );
+              const latestWpMsg = [...threadMsgs].reverse().find((m) => m.body?.startsWith('<<wallpaper:') && m.body?.endsWith('>>'));
+              const syncedWp = latestWpMsg ? latestWpMsg.body.slice(12, -2) : wallpapers[activeChatUser.id];
+              return (
               <div
-                style={!wallpapers[activeChatUser.id]?.startsWith('http') && wallpapers[activeChatUser.id] ? { backgroundImage: wallpapers[activeChatUser.id] } : undefined}
-                className="relative flex flex-col h-[calc(100vh-120px)] rounded-3xl overflow-hidden"
+                style={!syncedWp?.startsWith('http') && syncedWp ? { backgroundImage: syncedWp } : undefined}
+                className="fixed inset-0 bottom-[68px] z-20 max-w-[430px] mx-auto flex flex-col bg-[#09090b] overflow-hidden"
               >
-                {wallpapers[activeChatUser.id]?.startsWith('http') && (
+                {syncedWp?.startsWith('http') && (
                   <>
-                    <img src={wallpapers[activeChatUser.id]} alt="" className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-40" />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#09090b]/80 via-[#09090b]/55 to-[#09090b]/90" />
+                    <img src={syncedWp} alt="" className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-50" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#09090b]/80 via-[#09090b]/45 to-[#09090b]/90" />
                   </>
                 )}
-                <div className="relative z-10 flex items-center justify-between pb-3 border-b border-white/10">
+                <div className="relative z-10 flex items-center justify-between px-4 pt-4 pb-3 border-b border-white/10 bg-[#09090b]/50 backdrop-blur-md">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button onClick={() => setActiveChatUser(null)} className="p-2 rounded-full bg-white/10 shrink-0"><ArrowLeft className="w-4 h-4" /></button>
                     <button onClick={() => openCreatorProfile(activeChatUser)} className="flex items-center gap-2.5 text-left min-w-0">
@@ -2200,11 +2243,48 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="relative z-10 flex-1 overflow-y-auto py-4 space-y-2.5">
+                <div className="relative z-10 flex-1 overflow-y-auto px-3.5 py-4 space-y-2.5">
                   {messages
                     .filter((m) => (m.sender_id === session.user.id && m.receiver_id === activeChatUser.id) || (m.sender_id === activeChatUser.id && m.receiver_id === session.user.id))
                     .map((m) => {
                       const mine = m.sender_id === session.user.id;
+                      if (m.body?.startsWith('<<wallpaper:') && m.body?.endsWith('>>')) {
+                        const actorName = mine ? (profile?.display_name || 'You') : activeChatUser.display_name;
+                        return (
+                          <div key={m.id} className="flex justify-center py-1">
+                            <span className="px-3 py-1 rounded-full bg-black/50 border border-white/10 text-[10px] text-zinc-300 backdrop-blur-md">
+                              🎨 {actorName} {t.changedWp}
+                            </span>
+                          </div>
+                        );
+                      }
+                      const callMatch = m.body?.match(/^<<call:(ended|missed)\|(video|voice)\|(\d+)>>$/);
+                      if (callMatch) {
+                        const [, kind, media, secsStr] = callMatch;
+                        const secs = parseInt(secsStr, 10) || 0;
+                        const dur = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+                        const isVid = media === 'video';
+                        return (
+                          <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                            <button
+                              onClick={() => startCall(activeChatUser, isVid)}
+                              className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md text-left transition"
+                            >
+                              <div className={`w-9 h-9 rounded-full flex items-center justify-center ${kind === 'missed' ? 'bg-rose-500/25 text-rose-400' : 'bg-amber-500/25 text-amber-300'}`}>
+                                {kind === 'missed' ? <PhoneOff className="w-4 h-4" /> : isVid ? <Video className="w-4 h-4" /> : <Phone className="w-4 h-4" />}
+                              </div>
+                              <div>
+                                <p className="text-xs font-semibold text-white">
+                                  {kind === 'missed' ? t.missedCallLabel : isVid ? t.videoCallLabel : t.voiceCallLabel}
+                                </p>
+                                <p className="text-[10px] text-zinc-300">
+                                  {kind === 'ended' ? dur : t.callAgain}
+                                </p>
+                              </div>
+                            </button>
+                          </div>
+                        );
+                      }
                       const isImg = m.body?.startsWith('[img]');
                       const isVoice = m.body?.startsWith('[voice]');
                       const replyMatch = m.body?.match(/^<<reply:([^>]+)>>(.*)$/s);
@@ -2340,7 +2420,7 @@ export default function App() {
 
                 {/* Messenger-style Bottom Bar */}
                 {recording ? (
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+                  <div className="relative z-10 flex items-center justify-between gap-2 px-3 py-2.5 border-t border-white/10 bg-[#09090b]/70 backdrop-blur-md">
                     <button onClick={() => stopVoiceRecord(true)} className="p-2.5 rounded-full bg-white/10 text-zinc-300"><X className="w-4 h-4" /></button>
                     <div className="flex-1 flex items-center justify-center gap-2 py-2 rounded-full bg-rose-500/20 border border-rose-500/40 text-xs font-semibold text-rose-300">
                       <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
@@ -2352,7 +2432,7 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="relative z-10 flex items-center gap-1.5 pt-2 border-t border-white/10 bg-[#09090b]/60 backdrop-blur-md">
+                  <div className="relative z-10 flex items-center gap-1.5 px-3 py-2.5 border-t border-white/10 bg-[#09090b]/70 backdrop-blur-md">
                     <input ref={chatPhotoRef} type="file" accept="image/*" onChange={sendChatPhoto} className="hidden" />
                     <button
                       type="button"
@@ -2390,7 +2470,8 @@ export default function App() {
                   </div>
                 )}
               </div>
-            ) : activeGroup ? (
+              );
+            })() : activeGroup ? (
               <div className="flex flex-col h-[calc(100vh-120px)]">
                 <div className="flex items-center gap-3 pb-3 border-b border-white/10">
                   <button onClick={() => setActiveGroup(null)} className="p-2 rounded-full bg-white/10"><ArrowLeft className="w-4 h-4" /></button>
@@ -2513,7 +2594,7 @@ export default function App() {
                     {creators.map((c) => {
                       const thread = messages.filter((m) => (m.sender_id === session.user.id && m.receiver_id === c.id) || (m.sender_id === c.id && m.receiver_id === session.user.id));
                       const lastMsg = thread[thread.length - 1];
-                      const preview = lastMsg ? (lastMsg.body?.startsWith('[img]') ? '📷 Photo' : lastMsg.body?.startsWith('[voice]') ? '🎙️ ' + t.voiceMsg : lastMsg.body) : t.tapChat;
+                      const preview = lastMsg ? (lastMsg.body?.startsWith('[img]') ? '📷 Photo' : lastMsg.body?.startsWith('[voice]') ? '🎙️ ' + t.voiceMsg : lastMsg.body?.startsWith('<<wallpaper:') ? '🎨 Wallpaper' : lastMsg.body?.startsWith('<<call:') ? '📞 Call' : lastMsg.body) : t.tapChat;
                       return (
                         <button key={c.id} onClick={() => setActiveChatUser(c)} className="w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
                           <Avatar profile={c} size="w-11 h-11" online={onlineIds.has(c.id)} />
