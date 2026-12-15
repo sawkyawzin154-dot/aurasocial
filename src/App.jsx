@@ -535,6 +535,12 @@ export default function App() {
   const [isPrivatePost, setIsPrivatePost] = useState(false);
   const groupPhotoRef = useRef(null);
   const recordingTargetRef = useRef('dm');
+  const [incomingBanner, setIncomingBanner] = useState(null);
+  const audioCtxRef = useRef(null);
+  const msgPingChannelRef = useRef(null);
+  const bannerTimerRef = useRef(null);
+  const activeChatIdRef = useRef(null);
+  const navTabRef = useRef('home');
 
   const notify = (msg) => {
     setToast(msg);
@@ -728,24 +734,7 @@ export default function App() {
           const m = payload.new;
           if (m.sender_id === userId || m.receiver_id === userId) {
             setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
-            if (m.sender_id !== userId) {
-              try {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (Ctx) {
-                  const ctx = new Ctx();
-                  const osc = ctx.createOscillator();
-                  const gain = ctx.createGain();
-                  osc.type = 'sine';
-                  osc.frequency.value = 880;
-                  gain.gain.setValueAtTime(0.06, ctx.currentTime);
-                  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-                  osc.connect(gain);
-                  gain.connect(ctx.destination);
-                  osc.start();
-                  osc.stop(ctx.currentTime + 0.19);
-                }
-              } catch {}
-            }
+
           }
         }
       )
@@ -788,6 +777,95 @@ export default function App() {
       if (timer) clearInterval(timer);
     };
   }, [navTab, session, fetchData]);
+
+  useEffect(() => {
+    activeChatIdRef.current = activeChatUser?.id || null;
+    navTabRef.current = navTab;
+  }, [activeChatUser?.id, navTab]);
+
+  // Unlock Web Audio on first user tap + request browser notification permission
+  useEffect(() => {
+    const unlock = () => {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx && !audioCtxRef.current) audioCtxRef.current = new Ctx();
+        if (audioCtxRef.current?.state === 'suspended') audioCtxRef.current.resume();
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch {}
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
+
+  const playMsgSound = useCallback(() => {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') ctx.resume();
+      [880, 1174.66].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.09, ctx.currentTime + idx * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.09 + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.09);
+        osc.stop(ctx.currentTime + idx * 0.09 + 0.19);
+      });
+    } catch {}
+  }, []);
+
+  // Instant Message Ping & Notification Banner (Broadcast - works without SQL replication)
+  useEffect(() => {
+    if (!supabase || !session?.user?.id) return;
+    const myId = session.user.id;
+    const ch = supabase.channel('aura-msg-ping', { config: { broadcast: { self: false } } });
+    msgPingChannelRef.current = ch;
+    ch.on('broadcast', { event: 'msg' }, ({ payload }) => {
+      if (payload.to !== myId) return;
+      playMsgSound();
+      fetchData(myId);
+      const inSameChat = navTabRef.current === 'inbox' && activeChatIdRef.current === payload.from;
+      if (!inSameChat) {
+        setIncomingBanner({ peer: payload.fromProfile, text: payload.preview });
+        clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = setTimeout(() => setIncomingBanner(null), 4500);
+        if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(payload.fromProfile?.display_name || 'AuraSocial', {
+              body: payload.preview,
+              icon: '/icon.svg',
+            });
+          } catch {}
+        }
+      }
+    }).subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+      msgPingChannelRef.current = null;
+      clearTimeout(bannerTimerRef.current);
+    };
+  }, [session?.user?.id, playMsgSound, fetchData]);
+
+  const pingPeerMessage = (toId, preview) => {
+    if (!msgPingChannelRef.current || !session?.user || !toId) return;
+    msgPingChannelRef.current.send({
+      type: 'broadcast',
+      event: 'msg',
+      payload: {
+        to: toId,
+        from: session.user.id,
+        fromProfile: profile || { id: session.user.id, display_name: 'Creator' },
+        preview,
+      },
+    });
+  };
 
   // Typing Indicator Broadcast
   useEffect(() => {
@@ -1197,6 +1275,7 @@ export default function App() {
             receiver_id: activeChatUser.id,
             body: `[voice]${publicUrl}`,
           });
+          pingPeerMessage(activeChatUser.id, '🎙️ Voice Message');
         }
         fetchData(session.user.id);
       };
@@ -1230,6 +1309,7 @@ export default function App() {
         receiver_id: activeChatUser.id,
         body,
       });
+      pingPeerMessage(activeChatUser.id, '✨ Sticker');
       fetchData(session.user.id);
     } else if (activeGroup) {
       await supabase.from('group_messages').insert({
@@ -1248,6 +1328,7 @@ export default function App() {
       receiver_id: activeChatUser.id,
       body: '👍',
     });
+    pingPeerMessage(activeChatUser.id, '👍');
     fetchData(session.user.id);
   };
 
@@ -1750,6 +1831,7 @@ export default function App() {
       notify(error.message);
       return;
     }
+    pingPeerMessage(activeChatUser.id, raw);
     fetchData(session.user.id);
   };
 
@@ -1781,6 +1863,7 @@ export default function App() {
         body: `[img]${publicUrl}`,
       });
       if (error) throw error;
+      pingPeerMessage(activeChatUser.id, '📷 Photo');
       fetchData(session.user.id);
     } catch (err) {
       notify(err.message);
@@ -1993,6 +2076,25 @@ export default function App() {
   return (
     <div className="min-h-screen flex justify-center bg-[#09090b] text-zinc-100">
       {toast && <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-800/95 border border-white/15 text-xs font-semibold shadow-xl">{toast}</div>}
+      {incomingBanner && (
+        <button
+          onClick={() => {
+            if (incomingBanner.peer) {
+              setActiveChatUser(incomingBanner.peer);
+              setNavTab('inbox');
+            }
+            setIncomingBanner(null);
+          }}
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[395px] flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-zinc-900/95 backdrop-blur-xl border border-amber-400/40 shadow-[0_12px_35px_rgba(0,0,0,0.75)] text-left"
+        >
+          <Avatar profile={incomingBanner.peer} size="w-9 h-9" online />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-amber-300 truncate">{incomingBanner.peer?.display_name || 'New Message'}</p>
+            <p className="text-[11px] text-zinc-200 truncate">{incomingBanner.text}</p>
+          </div>
+          <span className="text-[10px] font-semibold text-amber-400 shrink-0">Reply</span>
+        </button>
+      )}
 
       <div style={{ backgroundImage: theme.glow }} className="w-full max-w-[430px] min-h-screen bg-[#09090b] relative md:border-x md:border-white/10 pb-24">
         {navTab === 'home' && (
