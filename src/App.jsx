@@ -3,7 +3,7 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck, Sticker
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
@@ -49,6 +49,32 @@ const WALLPAPERS = [
 ];
 
 const NOTE_EMOJIS = ['🎵', '☕', '💻', '❤️', '😴', '✨', '🔥', '🥹'];
+
+const AURA_STICKERS = [
+  { id: 'love', emoji: '🥰', accent: 'from-rose-500/30 via-pink-500/20 to-amber-400/20', border: 'border-rose-400/35', my: 'ချစ်တယ် ❤️', en: 'Love you ❤️', badge: '💖' },
+  { id: 'plead', emoji: '🥺', accent: 'from-amber-500/30 via-orange-400/20 to-yellow-300/20', border: 'border-amber-400/35', my: 'ချွဲနေ 🥺', en: 'Please 🥺', badge: '✨' },
+  { id: 'sleep', emoji: '😴', accent: 'from-indigo-500/30 via-purple-500/20 to-amber-300/20', border: 'border-indigo-400/35', my: 'အိပ်တော့မယ် 😴', en: 'Goodnight 😴', badge: '🌙' },
+  { id: 'laugh', emoji: '😂', accent: 'from-sky-500/30 via-cyan-400/20 to-amber-300/20', border: 'border-sky-400/35', my: 'ဟားဟား 😂', en: 'Haha 😂', badge: '💦' },
+  { id: 'kiss', emoji: '😘', accent: 'from-pink-500/30 via-rose-400/20 to-amber-300/20', border: 'border-pink-400/35', my: 'မွ 😘', en: 'Mwah 😘', badge: '💋' },
+  { id: 'ok', emoji: '👍', accent: 'from-amber-400/30 via-yellow-400/20 to-orange-400/20', border: 'border-amber-300/40', my: 'အိုခေ 👍', en: 'Okay 👍', badge: '⭐' },
+  { id: 'miss', emoji: '💕', accent: 'from-fuchsia-500/30 via-rose-500/20 to-amber-300/20', border: 'border-fuchsia-400/35', my: 'လွမ်းတယ် 💕', en: 'Miss you 💕', badge: '🫶' },
+  { id: 'sorry', emoji: '🙏', accent: 'from-emerald-500/25 via-teal-400/20 to-amber-300/20', border: 'border-emerald-400/35', my: 'တောင်းပန်ပါတယ် 🙏', en: 'Sorry 🙏', badge: '🌸' },
+];
+
+function StickerCard({ stickerId, lang = 'my', compact = false }) {
+  const s = AURA_STICKERS.find((x) => x.id === stickerId) || AURA_STICKERS[0];
+  return (
+    <div className={`relative inline-flex flex-col items-center justify-center rounded-3xl bg-gradient-to-br ${s.accent} border ${s.border} backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.4)] ${compact ? 'p-2.5 w-full' : 'px-5 py-3.5 min-w-[124px]'}`}>
+      <span className="absolute -top-1.5 -right-1.5 text-sm drop-shadow">{s.badge}</span>
+      <span className={`${compact ? 'text-3xl' : 'text-5xl'} leading-none drop-shadow-[0_4px_12px_rgba(245,158,11,0.35)]`}>
+        {s.emoji}
+      </span>
+      <span className={`mt-1.5 font-bold text-white/95 text-center leading-tight ${compact ? 'text-[10px]' : 'text-xs'}`}>
+        {lang === 'my' ? s.my : s.en}
+      </span>
+    </div>
+  );
+}
 
 
 const TEXT = {
@@ -501,6 +527,7 @@ export default function App() {
   });
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
   const wallpaperFileRef = useRef(null);
+  const [stickerTrayOpen, setStickerTrayOpen] = useState(false);
 
   const notify = (msg) => {
     setToast(msg);
@@ -1146,6 +1173,27 @@ export default function App() {
     if (cancel) audioChunksRef.current = [];
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
+    }
+  };
+
+  const sendSticker = async (stickerId) => {
+    if (!supabase || !session?.user) return;
+    setStickerTrayOpen(false);
+    const body = `<<sticker:${stickerId}>>`;
+    if (activeChatUser) {
+      await supabase.from('messages').insert({
+        sender_id: session.user.id,
+        receiver_id: activeChatUser.id,
+        body,
+      });
+      fetchData(session.user.id);
+    } else if (activeGroup) {
+      await supabase.from('group_messages').insert({
+        group_id: activeGroup.id,
+        sender_id: session.user.id,
+        body,
+      });
+      fetchData(session.user.id);
     }
   };
 
@@ -2340,6 +2388,10 @@ export default function App() {
                                     </div>
                                   );
                                 }
+                                const stickerMatch = cleanBody?.match(/^<<sticker:([a-z]+)>>$/);
+                                if (stickerMatch) {
+                                  return <StickerCard stickerId={stickerMatch[1]} lang={lang} />;
+                                }
                                 if (postMatch) {
                                   return (
                                     <div className="rounded-2xl overflow-hidden bg-white/[0.06] border border-white/15 w-48">
@@ -2432,7 +2484,17 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="relative z-10 flex items-center gap-1.5 px-3 py-2.5 border-t border-white/10 bg-[#09090b]/70 backdrop-blur-md">
+                  <>
+                    {stickerTrayOpen && (
+                      <div className="relative z-10 px-3 py-3 border-t border-amber-200/15 bg-[#111114]/95 backdrop-blur-2xl grid grid-cols-4 gap-2">
+                        {AURA_STICKERS.map((st) => (
+                          <button key={st.id} type="button" onClick={() => sendSticker(st.id)} className="active:scale-95 transition">
+                            <StickerCard stickerId={st.id} lang={lang} compact />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="relative z-10 flex items-center gap-1.5 px-3 py-2.5 border-t border-white/10 bg-[#09090b]/70 backdrop-blur-md">
                     <input ref={chatPhotoRef} type="file" accept="image/*" onChange={sendChatPhoto} className="hidden" />
                     <button
                       type="button"
@@ -2451,6 +2513,14 @@ export default function App() {
                     >
                       <Mic className="w-5 h-5" />
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setStickerTrayOpen((v) => !v)}
+                      className={`p-2 rounded-full hover:bg-white/10 shrink-0 transition ${stickerTrayOpen ? 'bg-amber-500/20 text-amber-300' : 'text-amber-400'}`}
+                      title="Stickers"
+                    >
+                      <Sticker className="w-5 h-5" />
+                    </button>
                     <input
                       value={chatInput}
                       onChange={(e) => { setChatInput(e.target.value); emitTyping(); }}
@@ -2467,7 +2537,8 @@ export default function App() {
                         <ThumbsUp className="w-5 h-5" />
                       </button>
                     )}
-                  </div>
+                    </div>
+                  </>
                 )}
               </div>
               );
@@ -2498,9 +2569,13 @@ export default function App() {
                           )}
                           <div className="max-w-[75%]">
                             {!mine && <p className="text-[10px] text-amber-400 mb-0.5 px-1">{m.profiles?.display_name}</p>}
-                            <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
-                              {m.body}
-                            </div>
+                            {m.body?.match(/^<<sticker:([a-z]+)>>$/) ? (
+                              <StickerCard stickerId={m.body.match(/^<<sticker:([a-z]+)>>$/)[1]} lang={lang} />
+                            ) : (
+                              <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                                {m.body}
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
@@ -2594,7 +2669,7 @@ export default function App() {
                     {creators.map((c) => {
                       const thread = messages.filter((m) => (m.sender_id === session.user.id && m.receiver_id === c.id) || (m.sender_id === c.id && m.receiver_id === session.user.id));
                       const lastMsg = thread[thread.length - 1];
-                      const preview = lastMsg ? (lastMsg.body?.startsWith('[img]') ? '📷 Photo' : lastMsg.body?.startsWith('[voice]') ? '🎙️ ' + t.voiceMsg : lastMsg.body?.startsWith('<<wallpaper:') ? '🎨 Wallpaper' : lastMsg.body?.startsWith('<<call:') ? '📞 Call' : lastMsg.body) : t.tapChat;
+                      const preview = lastMsg ? (lastMsg.body?.startsWith('[img]') ? '📷 Photo' : lastMsg.body?.startsWith('[voice]') ? '🎙️ ' + t.voiceMsg : lastMsg.body?.startsWith('<<wallpaper:') ? '🎨 Wallpaper' : lastMsg.body?.startsWith('<<call:') ? '📞 Call' : lastMsg.body?.startsWith('<<sticker:') ? '✨ Sticker' : lastMsg.body) : t.tapChat;
                       return (
                         <button key={c.id} onClick={() => setActiveChatUser(c)} className="w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
                           <Avatar profile={c} size="w-11 h-11" online={onlineIds.has(c.id)} />
