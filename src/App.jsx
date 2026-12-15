@@ -51,25 +51,24 @@ const WALLPAPERS = [
 const NOTE_EMOJIS = ['🎵', '☕', '💻', '❤️', '😴', '✨', '🔥', '🥹'];
 
 const AURA_STICKERS = [
-  { id: 'love', emoji: '🥰', accent: 'from-rose-500/30 via-pink-500/20 to-amber-400/20', border: 'border-rose-400/35', my: 'ချစ်တယ် ❤️', en: 'Love you ❤️', badge: '💖' },
-  { id: 'plead', emoji: '🥺', accent: 'from-amber-500/30 via-orange-400/20 to-yellow-300/20', border: 'border-amber-400/35', my: 'ချွဲနေ 🥺', en: 'Please 🥺', badge: '✨' },
-  { id: 'sleep', emoji: '😴', accent: 'from-indigo-500/30 via-purple-500/20 to-amber-300/20', border: 'border-indigo-400/35', my: 'အိပ်တော့မယ် 😴', en: 'Goodnight 😴', badge: '🌙' },
-  { id: 'laugh', emoji: '😂', accent: 'from-sky-500/30 via-cyan-400/20 to-amber-300/20', border: 'border-sky-400/35', my: 'ဟားဟား 😂', en: 'Haha 😂', badge: '💦' },
-  { id: 'kiss', emoji: '😘', accent: 'from-pink-500/30 via-rose-400/20 to-amber-300/20', border: 'border-pink-400/35', my: 'မွ 😘', en: 'Mwah 😘', badge: '💋' },
-  { id: 'ok', emoji: '👍', accent: 'from-amber-400/30 via-yellow-400/20 to-orange-400/20', border: 'border-amber-300/40', my: 'အိုခေ 👍', en: 'Okay 👍', badge: '⭐' },
-  { id: 'miss', emoji: '💕', accent: 'from-fuchsia-500/30 via-rose-500/20 to-amber-300/20', border: 'border-fuchsia-400/35', my: 'လွမ်းတယ် 💕', en: 'Miss you 💕', badge: '🫶' },
-  { id: 'sorry', emoji: '🙏', accent: 'from-emerald-500/25 via-teal-400/20 to-amber-300/20', border: 'border-emerald-400/35', my: 'တောင်းပန်ပါတယ် 🙏', en: 'Sorry 🙏', badge: '🌸' },
+  { id: 'love', my: 'ချစ်တယ် ❤️', en: 'Love you ❤️' },
+  { id: 'plead', my: 'ချွဲနေ 🥺', en: 'Please 🥺' },
+  { id: 'sleep', my: 'အိပ်တော့မယ် 😴', en: 'Goodnight 😴' },
+  { id: 'laugh', my: 'ဟားဟား 😂', en: 'Haha 😂' },
+  { id: 'kiss', my: 'မွ 😘', en: 'Mwah 😘' },
+  { id: 'ok', my: 'အိုခေ 👍', en: 'Okay 👍' },
 ];
 
 function StickerCard({ stickerId, lang = 'my', compact = false }) {
   const s = AURA_STICKERS.find((x) => x.id === stickerId) || AURA_STICKERS[0];
   return (
-    <div className={`relative inline-flex flex-col items-center justify-center rounded-3xl bg-gradient-to-br ${s.accent} border ${s.border} backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.4)] ${compact ? 'p-2.5 w-full' : 'px-5 py-3.5 min-w-[124px]'}`}>
-      <span className="absolute -top-1.5 -right-1.5 text-sm drop-shadow">{s.badge}</span>
-      <span className={`${compact ? 'text-3xl' : 'text-5xl'} leading-none drop-shadow-[0_4px_12px_rgba(245,158,11,0.35)]`}>
-        {s.emoji}
-      </span>
-      <span className={`mt-1.5 font-bold text-white/95 text-center leading-tight ${compact ? 'text-[10px]' : 'text-xs'}`}>
+    <div className={`inline-flex flex-col items-center justify-center ${compact ? 'p-1.5 rounded-2xl hover:bg-white/10 transition' : ''}`}>
+      <img
+        src={`/stickers/${s.id}.png`}
+        alt={s.en}
+        className={`${compact ? 'w-16 h-16' : 'w-28 h-28'} object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.55)] select-none`}
+      />
+      <span className={`mt-1 px-2 py-0.5 rounded-full bg-black/45 text-white/95 font-semibold text-center leading-tight ${compact ? 'text-[10px]' : 'text-[11px] backdrop-blur-sm border border-white/10'}`}>
         {lang === 'my' ? s.my : s.en}
       </span>
     </div>
@@ -179,6 +178,8 @@ const TEXT = {
     voiceCallLabel: 'Voice Call',
     missedCallLabel: 'Missed Call',
     callAgain: 'Tap to call back',
+    privateOnly: 'Private (Only Me)',
+    noPrivate: 'No private posts yet. Toggle Private when creating a post!',
   },
   my: {
     tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
@@ -281,6 +282,8 @@ const TEXT = {
     voiceCallLabel: 'Voice Call',
     missedCallLabel: 'ဖုန်းခေါ်ဆိုမှု မကိုင်လိုက်ပါ',
     callAgain: 'ပြန်ခေါ်ရန် နှိပ်ပါ',
+    privateOnly: 'ကိုယ်ပိုင်သီးသန့် (Private)',
+    noPrivate: 'Private သိမ်းထားတဲ့ Post မရှိသေးပါ။ Post တင်တဲ့အခါ Private ကို ရွေးတင်နိုင်ပါတယ်!',
   },
 };
 
@@ -528,6 +531,10 @@ export default function App() {
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
   const wallpaperFileRef = useRef(null);
   const [stickerTrayOpen, setStickerTrayOpen] = useState(false);
+  const [viewingPost, setViewingPost] = useState(null);
+  const [isPrivatePost, setIsPrivatePost] = useState(false);
+  const groupPhotoRef = useRef(null);
+  const recordingTargetRef = useRef('dm');
 
   const notify = (msg) => {
     setToast(msg);
@@ -721,6 +728,24 @@ export default function App() {
           const m = payload.new;
           if (m.sender_id === userId || m.receiver_id === userId) {
             setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+            if (m.sender_id !== userId) {
+              try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) {
+                  const ctx = new Ctx();
+                  const osc = ctx.createOscillator();
+                  const gain = ctx.createGain();
+                  osc.type = 'sine';
+                  osc.frequency.value = 880;
+                  gain.gain.setValueAtTime(0.06, ctx.currentTime);
+                  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+                  osc.connect(gain);
+                  gain.connect(ctx.destination);
+                  osc.start();
+                  osc.stop(ctx.currentTime + 0.19);
+                }
+              } catch {}
+            }
           }
         }
       )
@@ -750,8 +775,16 @@ export default function App() {
       .subscribe();
 
     const timer = navTab === 'inbox' ? setInterval(() => fetchData(userId), 10000) : null;
+    const socialCh = supabase
+      .channel('realtime-social')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => fetchData(userId))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, () => fetchData(userId))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, () => fetchData(userId))
+      .subscribe();
+
     return () => {
       supabase.removeChannel(channel);
+      supabase.removeChannel(socialCh);
       if (timer) clearInterval(timer);
     };
   }, [navTab, session, fetchData]);
@@ -1125,8 +1158,11 @@ export default function App() {
     setCamOff((v) => !v);
   };
 
-  const startVoiceRecord = async () => {
-    if (!activeChatUser || recording) return;
+  const startVoiceRecord = async (target = 'dm') => {
+    if (recording) return;
+    if (target === 'dm' && !activeChatUser) return;
+    if (target === 'group' && !activeGroup) return;
+    recordingTargetRef.current = target;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const candidates = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
@@ -1149,11 +1185,19 @@ export default function App() {
           return;
         }
         const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(path);
-        await supabase.from('messages').insert({
-          sender_id: session.user.id,
-          receiver_id: activeChatUser.id,
-          body: `[voice]${publicUrl}`,
-        });
+        if (recordingTargetRef.current === 'group' && activeGroup) {
+          await supabase.from('group_messages').insert({
+            group_id: activeGroup.id,
+            sender_id: session.user.id,
+            body: `[voice]${publicUrl}`,
+          });
+        } else if (activeChatUser) {
+          await supabase.from('messages').insert({
+            sender_id: session.user.id,
+            receiver_id: activeChatUser.id,
+            body: `[voice]${publicUrl}`,
+          });
+        }
         fetchData(session.user.id);
       };
       mediaRecorderRef.current = mr;
@@ -1266,6 +1310,27 @@ export default function App() {
     fetchData(session.user.id);
   };
 
+  const sendGroupPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !supabase || !session?.user || !activeGroup) return;
+    setSendingPhoto(true);
+    try {
+      const publicUrl = await uploadMedia(file, 'group_chat');
+      const { error } = await supabase.from('group_messages').insert({
+        group_id: activeGroup.id,
+        sender_id: session.user.id,
+        body: `[img]${publicUrl}`,
+      });
+      if (error) throw error;
+      fetchData(session.user.id);
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setSendingPhoto(false);
+      e.target.value = '';
+    }
+  };
+
   const sendGroupMessage = async (bodyOverride) => {
     if (!supabase || !session?.user || !activeGroup) return;
     const text = (bodyOverride ?? chatInput).trim();
@@ -1372,12 +1437,13 @@ export default function App() {
     setUploading(true);
     try {
       const publicUrl = newType === 'status' ? 'status://amber' : await uploadMedia(newFile, 'post');
+      const finalCaption = isPrivatePost ? `<<private>>${newCaption}` : newCaption;
       const { data: inserted, error } = await supabase
         .from('posts')
         .insert({
           user_id: session.user.id,
           type: newType === 'status' ? 'photo' : newType,
-          caption: newCaption,
+          caption: finalCaption,
           media_url: publicUrl,
         })
         .select('*')
@@ -1401,6 +1467,7 @@ export default function App() {
       }
       setNewCaption('');
       setNewFile(null);
+      setIsPrivatePost(false);
       setCreateOpen(false);
       notify('Published! ✨');
       fetchData(session.user.id);
@@ -1898,10 +1965,11 @@ export default function App() {
   const photoStories = stories.filter((s) => !s.media_url?.startsWith('note://'));
   const noteStories = stories.filter((s) => s.media_url?.startsWith('note://'));
   const myNote = noteStories.find((n) => n.user_id === session.user.id);
+  const publicPosts = posts.filter((p) => !p.caption?.startsWith('<<private>>'));
   const basePosts =
     homeSub === 'following'
-      ? posts.filter((p) => followingIds.has(p.user_id) || p.user_id === session.user.id)
-      : posts;
+      ? publicPosts.filter((p) => followingIds.has(p.user_id) || p.user_id === session.user.id)
+      : publicPosts;
   const q = feedSearch.trim().toLowerCase();
   const visiblePosts = q
     ? basePosts.filter(
@@ -1918,7 +1986,7 @@ export default function App() {
           c.username?.toLowerCase().includes(q)
       )
     : [];
-  const reels = posts.filter((p) => p.type === 'reel');
+  const reels = publicPosts.filter((p) => p.type === 'reel');
   const currentReel = reels.length ? reels[activeReelIdx % reels.length] : null;
   const unreadMsgs = messages.filter((m) => m.receiver_id === session.user.id && !m.read).length;
 
@@ -2120,7 +2188,7 @@ export default function App() {
                       </button>
                       <div className="absolute top-3.5 right-3.5 flex items-center gap-2">
                         {p.user_id === session.user.id && (
-                          <button onClick={() => deletePost(p)} title="Delete Post" className="w-9 h-9 rounded-full bg-rose-500/80 backdrop-blur-md flex items-center justify-center text-white hover:bg-rose-600 transition">
+                          <button onClick={(e) => { e.stopPropagation(); deletePost(p); }} title="Delete Post" className="w-9 h-9 rounded-full bg-rose-500/80 backdrop-blur-md flex items-center justify-center text-white hover:bg-rose-600 transition">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         )}
@@ -2486,7 +2554,7 @@ export default function App() {
                 ) : (
                   <>
                     {stickerTrayOpen && (
-                      <div className="relative z-10 px-3 py-3 border-t border-amber-200/15 bg-[#111114]/95 backdrop-blur-2xl grid grid-cols-4 gap-2">
+                      <div className="relative z-10 px-4 py-3 border-t border-amber-200/15 bg-[#111114]/95 backdrop-blur-2xl grid grid-cols-3 gap-2.5">
                         {AURA_STICKERS.map((st) => (
                           <button key={st.id} type="button" onClick={() => sendSticker(st.id)} className="active:scale-95 transition">
                             <StickerCard stickerId={st.id} lang={lang} compact />
@@ -2507,7 +2575,7 @@ export default function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={startVoiceRecord}
+                      onClick={() => startVoiceRecord('dm')}
                       className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0"
                       title="Voice Message"
                     >
@@ -2571,6 +2639,12 @@ export default function App() {
                             {!mine && <p className="text-[10px] text-amber-400 mb-0.5 px-1">{m.profiles?.display_name}</p>}
                             {m.body?.match(/^<<sticker:([a-z]+)>>$/) ? (
                               <StickerCard stickerId={m.body.match(/^<<sticker:([a-z]+)>>$/)[1]} lang={lang} />
+                            ) : m.body?.startsWith('[img]') ? (
+                              <a href={m.body.slice(5)} target="_blank" rel="noreferrer" className="block rounded-2xl overflow-hidden border border-white/15">
+                                <img src={m.body.slice(5)} alt="" className="max-h-60 object-cover" />
+                              </a>
+                            ) : m.body?.startsWith('[voice]') ? (
+                              <VoiceBubble url={m.body.slice(7)} mine={mine} />
                             ) : (
                               <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
                                 {m.body}
@@ -2581,18 +2655,53 @@ export default function App() {
                       );
                     })}
                 </div>
-                <div className="flex items-center gap-2 pt-2 border-t border-white/10">
-                  <input
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && sendGroupMessage()}
-                    placeholder={t.msgPlaceholder}
-                    className="flex-1 px-4 py-2.5 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
-                  />
-                  <button onClick={() => sendGroupMessage()} className="p-2.5 rounded-full bg-amber-500 text-white shrink-0">
-                    <Send className="w-4 h-4" />
-                  </button>
-                </div>
+                {recording ? (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <button onClick={() => stopVoiceRecord(true)} className="p-2.5 rounded-full bg-white/10 text-zinc-300"><X className="w-4 h-4" /></button>
+                    <div className="flex-1 flex items-center justify-center gap-2 py-2 rounded-full bg-rose-500/20 border border-rose-500/40 text-xs font-semibold text-rose-300">
+                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                      <span>{t.recording} {recSeconds}s</span>
+                    </div>
+                    <button onClick={() => stopVoiceRecord(false)} className="px-4 py-2.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-bold flex items-center gap-1.5">
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{t.send}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {stickerTrayOpen && (
+                      <div className="px-4 py-3 border-t border-amber-200/15 bg-[#111114]/95 backdrop-blur-2xl grid grid-cols-3 gap-2.5">
+                        {AURA_STICKERS.map((st) => (
+                          <button key={st.id} type="button" onClick={() => sendSticker(st.id)} className="active:scale-95 transition">
+                            <StickerCard stickerId={st.id} lang={lang} compact />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+                      <input ref={groupPhotoRef} type="file" accept="image/*" onChange={sendGroupPhoto} className="hidden" />
+                      <button type="button" disabled={sendingPhoto} onClick={() => groupPhotoRef.current?.click()} className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0">
+                        <ImageIcon className="w-5 h-5" />
+                      </button>
+                      <button type="button" onClick={() => startVoiceRecord('group')} className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0">
+                        <Mic className="w-5 h-5" />
+                      </button>
+                      <button type="button" onClick={() => setStickerTrayOpen((v) => !v)} className={`p-2 rounded-full hover:bg-white/10 shrink-0 ${stickerTrayOpen ? 'bg-amber-500/20 text-amber-300' : 'text-amber-400'}`}>
+                        <Sticker className="w-5 h-5" />
+                      </button>
+                      <input
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && sendGroupMessage()}
+                        placeholder={sendingPhoto ? t.uploading : t.msgPlaceholder}
+                        className="flex-1 px-4 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
+                      />
+                      <button onClick={() => sendGroupMessage()} className="p-2.5 rounded-full bg-amber-500 text-white shrink-0">
+                        <Send className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             ) : (
               <>
@@ -2750,20 +2859,26 @@ export default function App() {
                 {t.noSaved}
               </div>
             )}
+            {profileTab === 'private' && !posts.some((p) => p.user_id === session.user.id && p.caption?.startsWith('<<private>>')) && (
+              <div className="mx-4 mt-4 rounded-2xl bg-white/5 border border-white/10 p-6 text-center text-xs text-zinc-400">
+                {t.noPrivate}
+              </div>
+            )}
             <div className="px-3.5 pt-4 columns-2 gap-3 space-y-3">
               {posts
                 .filter((p) => {
-                  if (profileTab === 'reels') return p.user_id === session.user.id && p.type === 'reel';
-                  if (profileTab === 'liked') return p.likedByMe;
-                  if (profileTab === 'saved') return p.savedByMe;
-                  if (profileTab === 'private') return false;
-                  return p.user_id === session.user.id;
+                  const isPriv = p.caption?.startsWith('<<private>>');
+                  if (profileTab === 'reels') return p.user_id === session.user.id && p.type === 'reel' && !isPriv;
+                  if (profileTab === 'liked') return p.likedByMe && !isPriv;
+                  if (profileTab === 'saved') return p.savedByMe && !isPriv;
+                  if (profileTab === 'private') return p.user_id === session.user.id && isPriv;
+                  return p.user_id === session.user.id && !isPriv;
                 })
                 .map((p) => (
-                  <div key={p.id} className="relative break-inside-avoid rounded-2xl overflow-hidden bg-zinc-900 border border-white/10">
+                  <div key={p.id} onClick={() => setViewingPost(p)} className="relative break-inside-avoid rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 cursor-pointer">
                     {p.media_url?.startsWith('status://') ? (
                       <div className="w-full h-44 bg-gradient-to-br from-amber-950/90 via-zinc-900 to-orange-950/80 p-4 flex items-center justify-center text-center">
-                        <p className="text-xs font-semibold text-amber-100 line-clamp-5">{p.caption}</p>
+                        <p className="text-xs font-semibold text-amber-100 line-clamp-5">{p.caption?.replace(/^<<private>>/, "")}</p>
                       </div>
                     ) : isVideoUrl(p.media_url) ? (
                       <video src={p.media_url} className="w-full h-44 object-cover" />
@@ -2777,7 +2892,7 @@ export default function App() {
                     )}
                     {p.user_id === session.user.id && (
                       <button
-                        onClick={() => deletePost(p)}
+                        onClick={(e) => { e.stopPropagation(); deletePost(p); }}
                         title="Delete Post"
                         className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-black/60 hover:bg-rose-600 text-white flex items-center justify-center transition"
                       >
@@ -2969,6 +3084,18 @@ export default function App() {
               onChange={(e) => setNewCaption(e.target.value)}
               className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/60"
             />
+            <button
+              type="button"
+              onClick={() => setIsPrivatePost((v) => !v)}
+              className={`w-full py-2.5 px-4 rounded-2xl border text-xs font-semibold flex items-center justify-between transition ${
+                isPrivatePost ? 'bg-amber-500/15 border-amber-400/40 text-amber-300' : 'bg-white/[0.03] border-white/10 text-zinc-400'
+              }`}
+            >
+              <span className="flex items-center gap-2"><Lock className="w-3.5 h-3.5" /> {t.privateOnly}</span>
+              <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${isPrivatePost ? 'bg-amber-400 border-amber-400 text-zinc-950' : 'border-zinc-500'}`}>
+                {isPrivatePost && <Check className="w-3 h-3" />}
+              </span>
+            </button>
           </div>
         </div>
       )}
@@ -3343,6 +3470,53 @@ export default function App() {
               <ImageIcon className="w-4 h-4 text-amber-400" />
               <span>{t.uploadPhoto}</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Post Lightbox Modal */}
+      {viewingPost && (
+        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-[390px] rounded-[28px] overflow-hidden bg-zinc-900 border border-white/15 shadow-2xl">
+            <div className="p-3.5 flex items-center justify-between border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <Avatar profile={viewingPost.profiles} size="w-8 h-8" />
+                <div>
+                  <p className="text-xs font-bold">{viewingPost.profiles?.display_name}</p>
+                  <p className="text-[10px] text-zinc-400">@{viewingPost.profiles?.username}</p>
+                </div>
+              </div>
+              <button onClick={() => setViewingPost(null)} className="p-1.5 rounded-full bg-white/10"><X className="w-4 h-4" /></button>
+            </div>
+            {viewingPost.media_url?.startsWith('status://') ? (
+              <div className="min-h-[240px] bg-gradient-to-br from-amber-950/90 via-zinc-900 to-orange-950/80 p-8 flex items-center justify-center text-center">
+                <p className="text-base font-bold text-amber-50">{viewingPost.caption?.replace(/^<<private>>/, '')}</p>
+              </div>
+            ) : isVideoUrl(viewingPost.media_url) ? (
+              <video src={viewingPost.media_url} controls autoPlay playsInline className="w-full max-h-[60vh] object-contain bg-black" />
+            ) : (
+              <img src={viewingPost.media_url} alt="" className="w-full max-h-[60vh] object-contain bg-black" />
+            )}
+            {!viewingPost.media_url?.startsWith('status://') && viewingPost.caption && (
+              <p className="px-4 py-3 text-xs text-zinc-200">{viewingPost.caption?.replace(/^<<private>>/, '')}</p>
+            )}
+            <div className="px-4 py-3 border-t border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <button onClick={() => toggleLike(viewingPost)} className="flex items-center gap-1.5 text-xs">
+                  <Heart className={`w-5 h-5 ${viewingPost.likedByMe ? 'fill-rose-500 text-rose-500' : ''}`} />
+                  <span>{viewingPost.likeCount}</span>
+                </button>
+                <button onClick={() => { setViewingPost(null); openComments(viewingPost.id); }} className="flex items-center gap-1.5 text-xs">
+                  <MessageCircle className="w-5 h-5" />
+                  <span>{viewingPost.commentCount}</span>
+                </button>
+              </div>
+              {viewingPost.user_id === session.user.id && (
+                <button onClick={() => { const p = viewingPost; setViewingPost(null); deletePost(p); }} className="p-2 rounded-full bg-rose-500/20 text-rose-400">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
