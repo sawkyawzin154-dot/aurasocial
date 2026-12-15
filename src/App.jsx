@@ -457,6 +457,10 @@ export default function App() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const callChannelRef = useRef(null);
+  const remoteStreamRef = useRef(null);
+  const pendingIceRef = useRef([]);
+  const offerRetryRef = useRef(null);
+  const activeCallIdRef = useRef(null);
 
   // Search
   const [friendSearch, setFriendSearch] = useState('');
@@ -491,9 +495,11 @@ export default function App() {
   };
 
   const uploadMedia = async (file, folder = 'uploads') => {
-    const ext = file.name.split('.').pop();
+    const rawName = file.name || '';
+    const ext = rawName.includes('.') ? rawName.split('.').pop().toLowerCase() : (file.type?.split('/')[1]?.split(';')[0] || 'jpg');
     const path = `${session.user.id}/${folder}_${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from('media').upload(path, file);
+    const opts = file.type ? { contentType: file.type } : undefined;
+    const { error } = await supabase.storage.from('media').upload(path, file, opts);
     if (error) throw error;
     const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(path);
     return publicUrl;
@@ -520,7 +526,7 @@ export default function App() {
       { data: allProfiles },
       { data: followRows },
       { data: followerRows, count: myFollowerTotal },
-      { data: postRows },
+      { data: postRows, error: postErr },
       { data: storyRows },
       { data: msgRows }
     ] = await Promise.all([
@@ -576,6 +582,15 @@ export default function App() {
       }
     } catch {}
 
+    let finalPosts = postRows;
+    if (postErr || !finalPosts) {
+      const { data: simplePosts } = await supabase
+        .from('posts')
+        .select('*, profiles:user_id (id, username, display_name, avatar_url, cover_url, bio, verified)')
+        .order('created_at', { ascending: false });
+      if (simplePosts) finalPosts = simplePosts;
+    }
+
     if (prof) setProfile(prof);
     if (allProfiles) setCreators(allProfiles);
     if (followRows) setFollowingIds(new Set(followRows.map((f) => f.following_id)));
@@ -583,9 +598,9 @@ export default function App() {
     if (storyRows) setStories(storyRows);
     if (msgRows) setMessages(msgRows);
 
-    if (postRows) {
+    if (finalPosts) {
       setPosts(
-        postRows.map((p) => ({
+        finalPosts.map((p) => ({
           ...p,
           likeCount: p.likes?.length || 0,
           likedByMe: p.likes?.some((l) => l.user_id === userId) || false,
@@ -596,7 +611,7 @@ export default function App() {
 
       // Build Notifications from likes, comments on my posts + new followers
       const notifs = [];
-      postRows
+      finalPosts
         .filter((p) => p.user_id === userId)
         .forEach((p) => {
           (p.likes || []).forEach((l) => {
@@ -750,6 +765,11 @@ export default function App() {
 
   // Global Call Signaling Channel (WebRTC over Supabase Realtime Broadcast)
   const cleanupCall = useCallback(() => {
+    clearInterval(offerRetryRef.current);
+    offerRetryRef.current = null;
+    activeCallIdRef.current = null;
+    pendingIceRef.current = [];
+    remoteStreamRef.current = null;
     if (pcRef.current) {
       pcRef.current.close();
       pcRef.current = null;
@@ -828,8 +848,20 @@ export default function App() {
     return () => clearInterval(ringTimerRef.current);
   }, [callState?.status]);
 
+  // Keep local & remote media elements bound whenever call UI updates
   useEffect(() => {
-    if (!supabase || !session?.user) return;
+    if (localVideoRef.current && localStreamRef.current) {
+      localVideoRef.current.srcObject = localStreamRef.current;
+      localVideoRef.current.play?.().catch(() => {});
+    }
+    if (remoteVideoRef.current && remoteStreamRef.current) {
+      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      remoteVideoRef.current.play?.().catch(() => {});
+    }
+  }, [callState?.status, callState?.video]);
+
+  useEffect(() => {
+    if (!supabase || !session?.user?.id) return;
     const myId = session.user.id;
     const ch = supabase.channel('aura-calls', { config: { broadcast: { self: false } } });
     callChannelRef.current = ch;
@@ -837,19 +869,34 @@ export default function App() {
     ch.on('broadcast', { event: 'call-signal' }, async ({ payload }) => {
       if (payload.to !== myId) return;
       if (payload.type === 'offer') {
+        if (payload.callId && activeCallIdRef.current === payload.callId) return;
+        activeCallIdRef.current = payload.callId || 'incoming';
         setCallState({
           status: 'incoming',
           peer: payload.fromProfile,
           video: payload.video,
           offer: payload.sdp,
+          callId: payload.callId,
         });
       } else if (payload.type === 'answer' && pcRef.current) {
-        await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        clearInterval(offerRetryRef.current);
+        offerRetryRef.current = null;
+        if (!pcRef.current.currentRemoteDescription) {
+          await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+          for (const cand of pendingIceRef.current) {
+            try { await pcRef.current.addIceCandidate(new RTCIceCandidate(cand)); } catch {}
+          }
+          pendingIceRef.current = [];
+        }
         setCallState((prev) => (prev ? { ...prev, status: 'connected' } : null));
-      } else if (payload.type === 'ice' && pcRef.current && payload.candidate) {
-        try {
-          await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));
-        } catch {}
+      } else if (payload.type === 'ice' && payload.candidate) {
+        if (pcRef.current && pcRef.current.remoteDescription) {
+          try {
+            await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));
+          } catch {}
+        } else {
+          pendingIceRef.current.push(payload.candidate);
+        }
       } else if (payload.type === 'hangup') {
         cleanupCall();
         notify('Call ended');
@@ -860,13 +907,24 @@ export default function App() {
       supabase.removeChannel(ch);
       callChannelRef.current = null;
     };
-  }, [session, cleanupCall]);
+  }, [session?.user?.id, cleanupCall]);
 
   const createPeerConnection = (peerId) => {
     const pc = new RTCPeerConnection({
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
       ],
     });
     pc.onicecandidate = (ev) => {
@@ -879,8 +937,11 @@ export default function App() {
       }
     };
     pc.ontrack = (ev) => {
-      if (remoteVideoRef.current && ev.streams[0]) {
-        remoteVideoRef.current.srcObject = ev.streams[0];
+      const stream = ev.streams?.[0] || new MediaStream([ev.track]);
+      remoteStreamRef.current = stream;
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.srcObject = stream;
+        remoteVideoRef.current.play?.().catch(() => {});
       }
     };
     pcRef.current = pc;
@@ -889,39 +950,61 @@ export default function App() {
 
   const startCall = async (peer, withVideo = true) => {
     if (!peer || !session?.user || !callChannelRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      notify('Chrome သို့ Safari Browser ဖြင့် ဖွင့်မှ ဖုန်းခေါ်လို့ရပါမယ်');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
       localStreamRef.current = stream;
-      setCallState({ status: 'calling', peer, video: withVideo });
-      setTimeout(() => {
-        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-      }, 100);
+      const callId = `${session.user.id}_${Date.now()}`;
+      activeCallIdRef.current = callId;
+      pendingIceRef.current = [];
+      setCallState({ status: 'calling', peer, video: withVideo, callId });
 
       const pc = createPeerConnection(peer.id);
       stream.getTracks().forEach((tr) => pc.addTrack(tr, stream));
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
-      await callChannelRef.current.send({
-        type: 'broadcast',
-        event: 'call-signal',
-        payload: {
-          type: 'offer',
-          to: peer.id,
-          from: session.user.id,
-          fromProfile: profile || { id: session.user.id, display_name: 'Creator' },
-          video: withVideo,
-          sdp: offer,
-        },
-      });
+      const sendOffer = () =>
+        callChannelRef.current?.send({
+          type: 'broadcast',
+          event: 'call-signal',
+          payload: {
+            type: 'offer',
+            callId,
+            to: peer.id,
+            from: session.user.id,
+            fromProfile: profile || { id: session.user.id, display_name: 'Creator' },
+            video: withVideo,
+            sdp: offer,
+          },
+        });
+
+      await sendOffer();
+      let tries = 0;
+      clearInterval(offerRetryRef.current);
+      offerRetryRef.current = setInterval(() => {
+        tries += 1;
+        if (tries >= 5 || !pcRef.current) {
+          clearInterval(offerRetryRef.current);
+          return;
+        }
+        sendOffer();
+      }, 2500);
     } catch (err) {
       cleanupCall();
-      notify('Camera/Mic permission required: ' + err.message);
+      notify('Chrome / Safari တွင် ဖွင့်ပြီး Mic/Camera ခွင့်ပြုပေးပါ: ' + err.message);
     }
   };
 
   const acceptCall = async () => {
     if (!callState?.offer || !callChannelRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      notify('Chrome သို့ Safari Browser ဖြင့် ဖွင့်မှ ဖုန်းကိုင်လို့ရပါမယ်');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: callState.video });
       localStreamRef.current = stream;
@@ -929,13 +1012,15 @@ export default function App() {
       const pc = createPeerConnection(peerId);
       stream.getTracks().forEach((tr) => pc.addTrack(tr, stream));
       await pc.setRemoteDescription(new RTCSessionDescription(callState.offer));
+      for (const cand of pendingIceRef.current) {
+        try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch {}
+      }
+      pendingIceRef.current = [];
+
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
       setCallState((prev) => (prev ? { ...prev, status: 'connected' } : null));
-      setTimeout(() => {
-        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-      }, 100);
 
       await callChannelRef.current.send({
         type: 'broadcast',
@@ -1197,17 +1282,37 @@ export default function App() {
     setUploading(true);
     try {
       const publicUrl = newType === 'status' ? 'status://amber' : await uploadMedia(newFile, 'post');
-      const { error } = await supabase.from('posts').insert({
-        user_id: session.user.id,
-        type: newType === 'status' ? 'photo' : newType,
-        caption: newCaption,
-        media_url: publicUrl,
-      });
+      const { data: inserted, error } = await supabase
+        .from('posts')
+        .insert({
+          user_id: session.user.id,
+          type: newType === 'status' ? 'photo' : newType,
+          caption: newCaption,
+          media_url: publicUrl,
+        })
+        .select('*')
+        .single();
       if (error) throw error;
+      if (inserted) {
+        setPosts((prev) => [
+          {
+            ...inserted,
+            profiles: profile || { id: session.user.id, display_name: 'Creator', username: 'creator' },
+            likes: [],
+            bookmarks: [],
+            comments: [],
+            likeCount: 0,
+            likedByMe: false,
+            savedByMe: false,
+            commentCount: 0,
+          },
+          ...prev,
+        ]);
+      }
       setNewCaption('');
       setNewFile(null);
       setCreateOpen(false);
-      notify('Published!');
+      notify('Published! ✨');
       fetchData(session.user.id);
     } catch (err) {
       notify(err.message);
@@ -2477,7 +2582,7 @@ export default function App() {
             <div className="px-3.5 pt-4 columns-2 gap-3 space-y-3">
               {posts
                 .filter((p) => {
-                  if (profileTab === 'reels') return p.type === 'reel';
+                  if (profileTab === 'reels') return p.user_id === session.user.id && p.type === 'reel';
                   if (profileTab === 'liked') return p.likedByMe;
                   if (profileTab === 'saved') return p.savedByMe;
                   if (profileTab === 'private') return false;
@@ -2607,7 +2712,11 @@ export default function App() {
                 .filter((p) => p.user_id === viewingUser.id)
                 .map((p) => (
                   <div key={p.id} className="relative break-inside-avoid rounded-2xl overflow-hidden bg-zinc-900 border border-white/10">
-                    {isVideoUrl(p.media_url) ? (
+                    {p.media_url?.startsWith('status://') ? (
+                      <div className="w-full h-44 bg-gradient-to-br from-amber-950/90 via-zinc-900 to-orange-950/80 p-4 flex items-center justify-center text-center">
+                        <p className="text-xs font-semibold text-amber-100 line-clamp-5">{p.caption}</p>
+                      </div>
+                    ) : isVideoUrl(p.media_url) ? (
                       <video src={p.media_url} controls playsInline className="w-full h-44 object-cover" />
                     ) : (
                       <img src={p.media_url} alt="" className="w-full h-44 object-cover" />
