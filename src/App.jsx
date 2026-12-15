@@ -461,6 +461,9 @@ export default function App() {
   const pendingIceRef = useRef([]);
   const offerRetryRef = useRef(null);
   const activeCallIdRef = useRef(null);
+  const [callSeconds, setCallSeconds] = useState(0);
+  const [pipPos, setPipPos] = useState({ x: null, y: null });
+  const dragRef = useRef(null);
 
   // Search
   const [friendSearch, setFriendSearch] = useState('');
@@ -779,9 +782,21 @@ export default function App() {
       localStreamRef.current = null;
     }
     setCallState(null);
+    setCallSeconds(0);
+    setPipPos({ x: null, y: null });
     setMicMuted(false);
     setCamOff(false);
   }, []);
+
+  useEffect(() => {
+    if (callState?.status !== 'connected') {
+      setCallSeconds(0);
+      return;
+    }
+    setCallSeconds(0);
+    const id = setInterval(() => setCallSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [callState?.status]);
 
   // Online Presence + Live Emoji Reactions
   useEffect(() => {
@@ -2922,27 +2937,70 @@ export default function App() {
 
       {/* Video / Voice Call Overlay */}
       {callState && (
-        <div className="fixed inset-0 z-50 bg-[#09090b]/95 backdrop-blur-2xl flex flex-col items-center justify-between p-6">
-          <div className="text-center space-y-2 pt-8">
-            <Avatar profile={callState.peer} size="w-20 h-20 mx-auto ring-4 ring-amber-400/40" textSize="text-2xl" />
-            <h3 className="text-xl font-bold">{callState.peer?.display_name}</h3>
-            <p className="text-xs text-amber-400">
-              {callState.status === 'incoming' ? t.incomingCall : callState.status === 'calling' ? t.calling : 'Connected'}
-            </p>
-          </div>
-
+        <div
+          onPointerMove={(e) => {
+            if (!dragRef.current) return;
+            const x = Math.max(12, Math.min(window.innerWidth - 108, e.clientX - dragRef.current.ox));
+            const y = Math.max(12, Math.min(window.innerHeight - 156, e.clientY - dragRef.current.oy));
+            setPipPos({ x, y });
+          }}
+          onPointerUp={() => { dragRef.current = null; }}
+          onPointerCancel={() => { dragRef.current = null; }}
+          className="fixed inset-0 z-50 bg-[#09090b] flex flex-col items-center justify-between overflow-hidden select-none"
+        >
           {callState.video && callState.status !== 'incoming' && (
-            <div className="relative w-full max-w-[380px] flex-1 my-4 rounded-3xl overflow-hidden bg-zinc-900 border border-white/10">
-              <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
-              <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 w-24 h-36 rounded-2xl object-cover border-2 border-amber-400/60 bg-black scale-x-[-1]" />
-            </div>
+            <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover bg-zinc-950" />
           )}
 
           {!callState.video && callState.status === 'connected' && (
             <audio ref={remoteVideoRef} autoPlay className="hidden" />
           )}
 
-          <div className="flex items-center gap-5 pb-8">
+          <div
+            className={`relative z-20 w-full text-center ${
+              callState.video && callState.status !== 'incoming'
+                ? 'pt-10 pb-6 px-6 bg-gradient-to-b from-black/75 via-black/30 to-transparent'
+                : 'pt-16 space-y-2.5 px-6'
+            }`}
+          >
+            {(!callState.video || callState.status === 'incoming') && (
+              <Avatar profile={callState.peer} size="w-24 h-24 mx-auto ring-4 ring-amber-400/40" textSize="text-2xl" />
+            )}
+            <h3 className="text-xl font-bold drop-shadow">{callState.peer?.display_name}</h3>
+            <p className="text-xs font-semibold tabular-nums text-amber-300 drop-shadow">
+              {callState.status === 'incoming'
+                ? t.incomingCall
+                : callState.status === 'calling'
+                  ? t.calling
+                  : `${String(Math.floor(callSeconds / 60)).padStart(2, '0')}:${String(callSeconds % 60).padStart(2, '0')}`}
+            </p>
+          </div>
+
+          {callState.video && callState.status !== 'incoming' && (
+            <div
+              onPointerDown={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                dragRef.current = { ox: e.clientX - rect.left, oy: e.clientY - rect.top };
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+              }}
+              style={
+                pipPos.x !== null
+                  ? { left: `${pipPos.x}px`, top: `${pipPos.y}px` }
+                  : { right: '16px', bottom: '112px' }
+              }
+              className="fixed z-30 w-24 h-36 rounded-2xl overflow-hidden border-2 border-amber-400/75 bg-black shadow-2xl touch-none cursor-grab active:cursor-grabbing"
+            >
+              <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-cover scale-x-[-1] pointer-events-none" />
+            </div>
+          )}
+
+          <div
+            className={`relative z-20 w-full flex items-center justify-center gap-5 ${
+              callState.video && callState.status !== 'incoming'
+                ? 'pb-10 pt-8 bg-gradient-to-t from-black/80 via-black/35 to-transparent'
+                : 'pb-12'
+            }`}
+          >
             {callState.status === 'incoming' ? (
               <>
                 <button onClick={endCall} className="w-16 h-16 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg">
@@ -2954,11 +3012,11 @@ export default function App() {
               </>
             ) : (
               <>
-                <button onClick={toggleMicMute} className={`w-12 h-12 rounded-full flex items-center justify-center ${micMuted ? 'bg-white text-black' : 'bg-white/15 text-white'}`}>
+                <button onClick={toggleMicMute} className={`w-12 h-12 rounded-full backdrop-blur-md flex items-center justify-center ${micMuted ? 'bg-white text-black' : 'bg-white/20 text-white'}`}>
                   {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                 </button>
                 {callState.video && (
-                  <button onClick={toggleCam} className={`w-12 h-12 rounded-full flex items-center justify-center ${camOff ? 'bg-white text-black' : 'bg-white/15 text-white'}`}>
+                  <button onClick={toggleCam} className={`w-12 h-12 rounded-full backdrop-blur-md flex items-center justify-center ${camOff ? 'bg-white text-black' : 'bg-white/20 text-white'}`}>
                     {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
                   </button>
                 )}
