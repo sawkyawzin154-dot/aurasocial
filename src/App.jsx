@@ -2096,7 +2096,9 @@ export default function App() {
         </button>
       )}
 
-      <div style={{ backgroundImage: theme.glow }} className="w-full max-w-[430px] min-h-screen bg-[#09090b] relative md:border-x md:border-white/10 pb-24">
+      <div style={{ backgroundImage: theme.glow }} className="w-full max-w-[430px] min-h-screen bg-[#09090b] relative overflow-hidden md:border-x md:border-white/10 pb-24">
+        <div className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-[380px] h-44 rounded-full bg-amber-500/20 blur-[80px] z-0" />
+        <div className="pointer-events-none fixed bottom-2 left-1/2 -translate-x-1/2 w-[360px] h-28 rounded-full bg-orange-500/25 blur-[65px] z-0" />
         {navTab === 'home' && (
           <section className="relative">
             <header className="sticky top-2.5 z-30 mx-3 mb-2 px-3.5 py-2 rounded-[26px] liquid-glass flex items-center justify-between">
