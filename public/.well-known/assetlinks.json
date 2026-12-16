@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.aurasocial_two.twa",
+        "sha256_cert_fingerprints": ["4D:C8:73:1D:63:72:73:EF:5D:4F:96:EC:83:73:A0:B7:96:C6:A8:D6:25:E2:79:DE:B1:63:93:9A:20:2C:8E:BA"]
+      }
+    }]
