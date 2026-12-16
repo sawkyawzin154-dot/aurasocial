@@ -1900,7 +1900,7 @@ export default function App() {
         <button
           type="button"
           onClick={toggleLang}
-          className="fixed top-4 right-4 z-50 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold flex items-center gap-1.5 hover:bg-white/15 transition"
+          style={LIQUID_GLASS_STYLE} className="fixed top-4 right-4 z-50 px-3.5 py-1.5 rounded-full border border-white/30 text-xs font-semibold flex items-center gap-1.5 hover:brightness-110 transition"
         >
           <Globe className="w-3.5 h-3.5 text-amber-400" />
           <span>{lang === 'my' ? 'မြန်မာ' : 'EN'}</span>
@@ -1914,8 +1914,8 @@ export default function App() {
 
         <div className="relative z-10 w-full max-w-[390px]">
           <div className="text-center mb-6 space-y-2">
-            <div className="w-16 h-16 rounded-[22px] bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300 mx-auto flex items-center justify-center shadow-[0_0_35px_rgba(245,158,11,0.45)] ring-1 ring-white/20">
-              <Sparkles className="w-7 h-7 text-white" />
+            <div className="w-16 h-16 rounded-b-full rounded-tr-full rounded-tl-xl -rotate-45 bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300 mx-auto flex items-center justify-center shadow-[inset_0_2px_6px_rgba(255,255,255,0.65),0_0_35px_rgba(245,158,11,0.5)] border border-white/45">
+              <Sparkles className="w-7 h-7 text-white rotate-45" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-amber-100 to-amber-400 bg-clip-text text-transparent">
               AuraSocial
@@ -1925,7 +1925,7 @@ export default function App() {
 
           <form
             onSubmit={handleAuth}
-            className="rounded-[32px] liquid-glass p-6 space-y-4"
+            style={LIQUID_GLASS_STYLE} className="rounded-[34px] border border-white/30 p-6 space-y-4"
           >
             <div className="grid grid-cols-2 p-1 rounded-2xl bg-black/40 border border-white/5">
               <button
@@ -2244,7 +2244,7 @@ export default function App() {
                 {/* Stories Bar */}
                 <div className="flex items-center gap-3.5 overflow-x-auto no-scrollbar py-1">
                   <button onClick={() => setStoryModalOpen(true)} className="flex flex-col items-center gap-1.5 shrink-0">
-                    <div className="w-14 h-14 rounded-full bg-white/5 border border-white/20 flex items-center justify-center text-white hover:bg-white/10 transition">
+                    <div style={LIQUID_GLASS_STYLE} className="w-14 h-14 rounded-full border border-white/30 flex items-center justify-center text-white hover:brightness-110 transition">
                       <Plus className="w-5 h-5" />
                     </div>
                     <span className="text-[11px] text-zinc-400 font-medium">{t.addStory}</span>
@@ -2673,7 +2673,7 @@ export default function App() {
                         ))}
                       </div>
                     )}
-                    <div className="relative z-10 flex items-center gap-1.5 px-3 py-2.5 border-t border-white/10 bg-[#09090b]/70 backdrop-blur-md">
+                    <div style={LIQUID_GLASS_STYLE} className="relative z-10 flex items-center gap-1.5 mx-3 mb-2 px-3 py-2 rounded-[26px] border border-white/30">
                     <input ref={chatPhotoRef} type="file" accept="image/*" onChange={sendChatPhoto} className="hidden" />
                     <button
                       type="button"
@@ -3147,7 +3147,7 @@ export default function App() {
       {/* Create Post Modal - Luxury iOS Glass */}
       {createOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[400px] rounded-[32px] bg-[#111114]/95 border border-amber-200/15 p-5 space-y-4 shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[400px] rounded-[32px] border border-white/30 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <button onClick={() => { setCreateOpen(false); setNewFile(null); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
               <h3 className="text-sm font-bold flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-amber-400" /> {t.createTitle}</h3>
@@ -3233,7 +3233,7 @@ export default function App() {
       {/* Add Story Modal - Luxury iOS Glass */}
       {storyModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[400px] rounded-[32px] bg-[#111114]/95 border border-amber-200/15 p-5 space-y-4 shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[400px] rounded-[32px] border border-white/30 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <button onClick={() => { setStoryModalOpen(false); setStoryFile(null); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
               <h3 className="text-sm font-bold flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-amber-400" /> {t.addStoryTitle}</h3>
@@ -3281,7 +3281,7 @@ export default function App() {
       {/* View Story Modal */}
       {activeStory && (
         <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
-          <div className="w-full max-w-[380px] rounded-3xl overflow-hidden bg-zinc-900 border border-white/10">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[380px] rounded-[32px] overflow-hidden border border-white/30">
             <div className="p-4 flex items-center justify-between">
               <button onClick={() => { openCreatorProfile(activeStory.profiles); setActiveStory(null); }} className="flex items-center gap-2.5 text-left">
                 <Avatar profile={activeStory.profiles} size="w-8 h-8" />
@@ -3325,7 +3325,7 @@ export default function App() {
       {/* Comments Modal */}
       {commentPostId && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-end justify-center">
-          <div className="w-full max-w-[430px] bg-zinc-900 border-t border-white/10 rounded-t-3xl p-5 space-y-4 max-h-[70vh] flex flex-col">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[430px] border-t border-white/30 rounded-t-[32px] p-5 space-y-4 max-h-[70vh] flex flex-col">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">{t.comments}</h3>
               <button onClick={() => setCommentPostId(null)}><X className="w-5 h-5" /></button>
@@ -3445,7 +3445,7 @@ export default function App() {
       {/* Share Post to Friend Modal */}
       {sharePost && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[390px] rounded-[28px] bg-zinc-900 border border-white/10 p-5 space-y-3 max-h-[70vh] flex flex-col">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[390px] rounded-[32px] border border-white/30 p-5 space-y-3 max-h-[70vh] flex flex-col">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">{t.shareTo}</h3>
               <button onClick={() => setSharePost(null)}><X className="w-5 h-5" /></button>
@@ -3479,7 +3479,7 @@ export default function App() {
       {/* Create Group Modal */}
       {groupModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[390px] rounded-[28px] bg-zinc-900 border border-white/10 p-5 space-y-4 max-h-[75vh] flex flex-col">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[390px] rounded-[32px] border border-white/30 p-5 space-y-4 max-h-[75vh] flex flex-col">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">{t.newGroup}</h3>
               <button onClick={() => setGroupModalOpen(false)}><X className="w-5 h-5" /></button>
@@ -3531,7 +3531,7 @@ export default function App() {
       {/* 24h Note Modal */}
       {noteModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[380px] rounded-[28px] bg-[#111114] border border-amber-200/15 p-5 space-y-4">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[380px] rounded-[32px] border border-white/30 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <button onClick={() => setNoteModalOpen(false)} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
               <h3 className="text-sm font-bold">{t.noteTitle}</h3>
@@ -3573,7 +3573,7 @@ export default function App() {
       {/* Chat Wallpaper Modal */}
       {wallpaperModalOpen && activeChatUser && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[380px] rounded-[28px] bg-[#111114] border border-white/15 p-5 space-y-4">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[380px] rounded-[32px] border border-white/30 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold flex items-center gap-2"><Palette className="w-4 h-4 text-amber-400" /> {t.chatWallpaper}</h3>
               <button onClick={() => setWallpaperModalOpen(false)}><X className="w-5 h-5" /></button>
@@ -3654,7 +3654,7 @@ export default function App() {
       {/* Edit Profile Modal - Luxury iOS Glass */}
       {editOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[390px] rounded-[32px] bg-[#111114]/95 border border-amber-200/15 p-5 space-y-5 shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[390px] rounded-[32px] border border-white/30 p-5 space-y-5">
             <div className="flex items-center justify-between">
               <button onClick={() => { setEditOpen(false); setAvatarFile(null); setCoverFile(null); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
               <h3 className="text-sm font-bold">{t.editProfile}</h3>
