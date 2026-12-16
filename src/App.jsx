@@ -1918,7 +1918,7 @@ export default function App() {
 
           <form
             onSubmit={handleAuth}
-            className="rounded-[32px] bg-zinc-900/75 backdrop-blur-2xl border border-white/10 p-6 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
+            className="rounded-[32px] liquid-glass p-6 space-y-4"
           >
             <div className="grid grid-cols-2 p-1 rounded-2xl bg-black/40 border border-white/5">
               <button
@@ -2099,7 +2099,7 @@ export default function App() {
       <div style={{ backgroundImage: theme.glow }} className="w-full max-w-[430px] min-h-screen bg-[#09090b] relative md:border-x md:border-white/10 pb-24">
         {navTab === 'home' && (
           <section className="relative">
-            <header className="sticky top-0 z-30 px-4 pt-4 pb-2 flex items-center justify-between bg-[#09090b]/80 backdrop-blur-md">
+            <header className="sticky top-2.5 z-30 mx-3 mb-2 px-3.5 py-2 rounded-[26px] liquid-glass flex items-center justify-between">
               <div className="flex items-center gap-4">
                 {[
                   { id: 'feed', label: t.feed },
@@ -2114,7 +2114,7 @@ export default function App() {
               </div>
               <div className="flex items-center gap-1.5">
                 <div className="relative">
-                  <button onClick={() => setThemePickerOpen((v) => !v)} title="Aura Color" className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/15">
+                  <button onClick={() => setThemePickerOpen((v) => !v)} title="Aura Color" className="w-8 h-8 rounded-full liquid-pill flex items-center justify-center hover:brightness-110 transition">
                     <Palette className="w-4 h-4 text-amber-400" />
                   </button>
                   {themePickerOpen && (
@@ -2130,12 +2130,12 @@ export default function App() {
                     </div>
                   )}
                 </div>
-                <button onClick={toggleLang} title="Switch Language" className="px-2.5 h-8 rounded-full bg-white/10 text-[11px] font-semibold flex items-center gap-1 hover:bg-white/15">
+                <button onClick={toggleLang} title="Switch Language" className="px-2.5 h-8 rounded-full liquid-pill text-[11px] font-semibold flex items-center gap-1 hover:brightness-110 transition">
                   <Globe className="w-3.5 h-3.5 text-amber-400" />
                   <span>{lang === 'my' ? 'MY' : 'EN'}</span>
                 </button>
                 <button onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setFeedSearch(''); }} className={`w-8 h-8 rounded-full flex items-center justify-center transition ${searchOpen ? 'bg-amber-500 text-zinc-950' : 'bg-white/10'}`}><Search className="w-4 h-4" /></button>
-                <button onClick={() => setNavTab('notifications')} className="relative w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+                <button onClick={() => setNavTab('notifications')} className="relative w-8 h-8 rounded-full liquid-pill flex items-center justify-center hover:brightness-110 transition">
                   <Bell className="w-4 h-4" />
                   {notifications.length > 0 && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400" />}
                 </button>
@@ -2259,7 +2259,7 @@ export default function App() {
                   </div>
                 ) : (
                   visiblePosts.map((p) => (
-                    <article key={p.id} className="relative rounded-[28px] overflow-hidden bg-zinc-900 border border-white/10 shadow-xl">
+                    <article key={p.id} className="relative rounded-[30px] overflow-hidden bg-zinc-900/90 border border-white/20 shadow-[0_18px_45px_rgba(0,0,0,0.6)]">
                       <div onClick={() => handleMediaTap(p)} className="relative cursor-pointer select-none">
                         {p.media_url?.startsWith('status://') ? (
                           <div className="w-full min-h-[290px] bg-gradient-to-br from-amber-950/90 via-zinc-900 to-orange-950/80 flex flex-col items-center justify-center p-8 text-center">
@@ -2280,7 +2280,7 @@ export default function App() {
                       <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/85 pointer-events-none" />
                       <button
                         onClick={() => openCreatorProfile(p.profiles)}
-                        className="absolute top-3.5 left-3.5 bg-black/45 backdrop-blur-md border border-white/10 rounded-full pl-1.5 pr-3.5 py-1.5 flex items-center gap-2 text-left hover:bg-black/65 transition"
+                        className="absolute top-3.5 left-3.5 liquid-pill rounded-full pl-1.5 pr-3.5 py-1.5 flex items-center gap-2 text-left hover:brightness-110 transition"
                       >
                         <Avatar profile={p.profiles} size="w-8 h-8" />
                         <div>
@@ -2294,11 +2294,11 @@ export default function App() {
                             <Trash2 className="w-4 h-4" />
                           </button>
                         )}
-                        <button onClick={() => toggleBookmark(p)} className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center">
+                        <button onClick={() => toggleBookmark(p)} className="w-9 h-9 rounded-full liquid-pill flex items-center justify-center hover:brightness-110 transition">
                           <Bookmark className={`w-4 h-4 ${p.savedByMe ? 'fill-amber-400 text-amber-400' : ''}`} />
                         </button>
                       </div>
-                      <div className="absolute right-3.5 bottom-12 flex flex-col items-center gap-3.5">
+                      <div className="absolute right-3 bottom-4 flex flex-col items-center gap-2.5 px-2 py-2.5 rounded-full liquid-glass">
                         <button onClick={() => toggleLike(p)} className="flex flex-col items-center text-[11px] font-semibold">
                           <Heart className={`w-5 h-5 ${p.likedByMe ? 'fill-rose-500 text-rose-500' : ''}`} />
                           <span>{p.likeCount}</span>
@@ -2415,7 +2415,7 @@ export default function App() {
               return (
               <div
                 style={!syncedWp?.startsWith('http') && syncedWp ? { backgroundImage: syncedWp } : undefined}
-                className="fixed inset-0 bottom-[68px] z-20 max-w-[430px] mx-auto flex flex-col bg-[#09090b] overflow-hidden"
+                className="fixed inset-0 pb-[82px] z-20 max-w-[430px] mx-auto flex flex-col bg-[#09090b] overflow-hidden"
               >
                 {syncedWp?.startsWith('http') && (
                   <>
@@ -2423,7 +2423,7 @@ export default function App() {
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#09090b]/80 via-[#09090b]/45 to-[#09090b]/90" />
                   </>
                 )}
-                <div className="relative z-10 flex items-center justify-between px-4 pt-4 pb-3 border-b border-white/10 bg-[#09090b]/50 backdrop-blur-md">
+                <div className="relative z-10 flex items-center justify-between mx-3 mt-2.5 px-3.5 py-2.5 rounded-[24px] liquid-glass">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button onClick={() => setActiveChatUser(null)} className="p-2 rounded-full bg-white/10 shrink-0"><ArrowLeft className="w-4 h-4" /></button>
                     <button onClick={() => openCreatorProfile(activeChatUser)} className="flex items-center gap-2.5 text-left min-w-0">
@@ -2552,7 +2552,7 @@ export default function App() {
                                         <img src={storyMatch[1]} alt="" className="w-full h-full object-cover" />
                                         <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/65 text-[9px] text-amber-300">Story</span>
                                       </div>
-                                      <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                                      <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'liquid-amber text-white' : 'liquid-pill text-zinc-100'}`}>
                                         {storyMatch[2]}
                                       </div>
                                     </div>
@@ -2589,7 +2589,7 @@ export default function App() {
                                   return <VoiceBubble url={cleanBody.slice(7)} mine={mine} />;
                                 }
                                 return (
-                                  <div className={`px-3.5 py-2 rounded-2xl text-xs ${cleanBody === '👍' || cleanBody === '❤️' ? 'text-2xl bg-transparent px-1' : mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                                  <div className={`px-3.5 py-2 rounded-2xl text-xs ${cleanBody === '👍' || cleanBody === '❤️' ? 'text-2xl bg-transparent px-1' : mine ? 'liquid-amber text-white' : 'liquid-pill text-zinc-100'}`}>
                                     {cleanBody}
                                   </div>
                                 );
@@ -2748,7 +2748,7 @@ export default function App() {
                             ) : m.body?.startsWith('[voice]') ? (
                               <VoiceBubble url={m.body.slice(7)} mine={mine} />
                             ) : (
-                              <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white' : 'bg-white/10 text-zinc-100'}`}>
+                              <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'liquid-amber text-white' : 'liquid-pill text-zinc-100'}`}>
                                 {m.body}
                               </div>
                             )}
@@ -2926,7 +2926,7 @@ export default function App() {
               </div>
               <p className="text-xs text-zinc-400 mt-1">{profile?.bio || t.noBio}</p>
 
-              <div className="mt-5 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-white/[0.04] border border-white/10 py-3 text-center backdrop-blur-md">
+              <div className="mt-5 grid grid-cols-3 divide-x divide-white/15 rounded-3xl liquid-glass py-3.5 text-center">
                 <div>
                   <p className="text-sm font-bold text-white">{followerCount}</p>
                   <p className="text-[11px] text-zinc-400">{t.followers}</p>
@@ -3008,8 +3008,8 @@ export default function App() {
         )}
 
         {/* Bottom Navigation */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-40">
-          <div className="bg-[#121215]/95 backdrop-blur-xl border-t border-white/10 rounded-t-[28px] px-4 h-[68px] flex items-center justify-between">
+        <nav className="fixed bottom-2.5 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[406px] z-40">
+          <div className="liquid-glass rounded-[32px] px-4 h-[64px] flex items-center justify-between">
             {[
               { id: 'home', label: t.home, Icon: Home },
               { id: 'friends', label: t.friends, Icon: Users },
@@ -3021,7 +3021,7 @@ export default function App() {
             ))}
 
             <div className="relative -top-5">
-              <button onClick={() => setCreateOpen(true)} className={`w-14 h-14 rounded-full bg-gradient-to-tr ${theme.btn} text-white flex items-center justify-center ${theme.shadow} ring-4 ring-[#09090b]`}>
+              <button onClick={() => setCreateOpen(true)} className={`w-14 h-14 rounded-full bg-gradient-to-tr ${theme.btn} text-white flex items-center justify-center ${theme.shadow} ring-2 ring-white/30 shadow-[inset_0_2px_4px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 transition`}>
                 <Plus className="w-7 h-7" />
               </button>
             </div>
