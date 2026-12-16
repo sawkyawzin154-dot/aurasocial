@@ -50,6 +50,13 @@ const WALLPAPERS = [
 
 const NOTE_EMOJIS = ['🎵', '☕', '💻', '❤️', '😴', '✨', '🔥', '🥹'];
 
+const LIQUID_GLASS_STYLE = {
+  background: 'linear-gradient(145deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.05) 50%, rgba(255,255,255,0.12) 100%)',
+  backdropFilter: 'blur(26px) saturate(190%)',
+  WebkitBackdropFilter: 'blur(26px) saturate(190%)',
+  boxShadow: 'inset 0 1.5px 2px rgba(255,255,255,0.48), inset 0 -1px 2px rgba(255,255,255,0.12), 0 16px 38px rgba(0,0,0,0.65)',
+};
+
 const AURA_STICKERS = [
   { id: 'love', my: 'ချစ်တယ် ❤️', en: 'Love you ❤️' },
   { id: 'plead', my: 'ချွဲနေ 🥺', en: 'Please 🥺' },
@@ -2101,7 +2108,7 @@ export default function App() {
         <div className="pointer-events-none fixed bottom-2 left-1/2 -translate-x-1/2 w-[360px] h-28 rounded-full bg-orange-500/25 blur-[65px] z-0" />
         {navTab === 'home' && (
           <section className="relative">
-            <header className="sticky top-2.5 z-30 mx-3 mb-2 px-3.5 py-2 rounded-[26px] liquid-glass flex items-center justify-between">
+            <header style={LIQUID_GLASS_STYLE} className="sticky top-2.5 z-30 mx-3 mb-2 px-3.5 py-2 rounded-[28px] border border-white/30 flex items-center justify-between">
               <div className="flex items-center gap-4">
                 {[
                   { id: 'feed', label: t.feed },
@@ -3010,21 +3017,32 @@ export default function App() {
         )}
 
         {/* Bottom Navigation */}
-        <nav className="fixed bottom-2.5 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[406px] z-40">
-          <div className="liquid-glass rounded-[32px] px-4 h-[64px] flex items-center justify-between">
+        <nav className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[406px] z-40">
+          <div style={LIQUID_GLASS_STYLE} className="rounded-[34px] border border-white/30 px-3 h-[66px] flex items-center justify-between">
             {[
               { id: 'home', label: t.home, Icon: Home },
               { id: 'friends', label: t.friends, Icon: Users },
             ].map(({ id, label, Icon }) => (
-              <button key={id} onClick={() => setNavTab(id)} className={`flex flex-col items-center gap-1 w-14 text-[11px] ${navTab === id ? 'text-white' : 'text-zinc-500'}`}>
+              <button
+                key={id}
+                onClick={() => setNavTab(id)}
+                className={`flex flex-col items-center justify-center gap-0.5 w-14 h-12 rounded-2xl text-[10px] transition ${
+                  navTab === id
+                    ? 'bg-white/15 border border-white/25 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)]'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
                 <Icon className="w-5 h-5" />
-                <span className="truncate max-w-[56px]">{label}</span>
+                <span className="truncate max-w-[52px]">{label}</span>
               </button>
             ))}
 
             <div className="relative -top-5">
-              <button onClick={() => setCreateOpen(true)} className={`w-14 h-14 rounded-full bg-gradient-to-tr ${theme.btn} text-white flex items-center justify-center ${theme.shadow} ring-2 ring-white/30 shadow-[inset_0_2px_4px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 transition`}>
-                <Plus className="w-7 h-7" />
+              <button
+                onClick={() => setCreateOpen(true)}
+                className={`w-14 h-14 rounded-b-full rounded-tr-full rounded-tl-xl -rotate-45 bg-gradient-to-tr ${theme.btn} text-white flex items-center justify-center ${theme.shadow} border border-white/45 shadow-[inset_0_2px_5px_rgba(255,255,255,0.65)] hover:scale-105 active:scale-95 transition`}
+              >
+                <Plus className="w-7 h-7 rotate-45" />
               </button>
             </div>
 
@@ -3032,10 +3050,18 @@ export default function App() {
               { id: 'inbox', label: t.inbox, Icon: MessageSquare },
               { id: 'profile', label: t.profile, Icon: User },
             ].map(({ id, label, Icon }) => (
-              <button key={id} onClick={() => setNavTab(id)} className={`relative flex flex-col items-center gap-1 w-14 text-[11px] ${navTab === id ? 'text-white' : 'text-zinc-500'}`}>
+              <button
+                key={id}
+                onClick={() => setNavTab(id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 w-14 h-12 rounded-2xl text-[10px] transition ${
+                  navTab === id
+                    ? 'bg-white/15 border border-white/25 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)]'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
                 <Icon className="w-5 h-5" />
-                <span className="truncate max-w-[56px]">{label}</span>
-                {id === 'inbox' && unreadMsgs > 0 && <span className="absolute top-0 right-3 w-2 h-2 rounded-full bg-rose-500" />}
+                <span className="truncate max-w-[52px]">{label}</span>
+                {id === 'inbox' && unreadMsgs > 0 && <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500" />}
               </button>
             ))}
           </div>
