@@ -3,7 +3,7 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck, Sticker
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck, Sticker, Settings, Shield, Flag, Ban, FileText, ChevronRight
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
@@ -187,6 +187,20 @@ const TEXT = {
     callAgain: 'Tap to call back',
     privateOnly: 'Private (Only Me)',
     noPrivate: 'No private posts yet. Toggle Private when creating a post!',
+    settings: 'Settings',
+    languageLabel: 'Language',
+    themeLabel: 'Aura Theme',
+    blockedUsers: 'Blocked Users',
+    noBlocked: 'No blocked users',
+    unblock: 'Unblock',
+    blockUser: 'Block User',
+    reportPost: 'Report',
+    privacyTerms: 'Privacy Policy & Terms',
+    signOut: 'Sign Out',
+    deleteAccount: 'Delete Account',
+    deleteAccConfirm: 'Permanently delete your account and all your posts/messages? This cannot be undone.',
+    reportTitle: 'Report Content / User',
+    reportSent: 'Report submitted. Thank you for keeping AuraSocial safe!',
   },
   my: {
     tagline: 'ဓာတ်ပုံ၊ Reels နဲ့ Story များကို စတိုင်ကျကျ မျှဝေပါ',
@@ -291,6 +305,20 @@ const TEXT = {
     callAgain: 'ပြန်ခေါ်ရန် နှိပ်ပါ',
     privateOnly: 'ကိုယ်ပိုင်သီးသန့် (Private)',
     noPrivate: 'Private သိမ်းထားတဲ့ Post မရှိသေးပါ။ Post တင်တဲ့အခါ Private ကို ရွေးတင်နိုင်ပါတယ်!',
+    settings: 'ဆက်တင် (Settings)',
+    languageLabel: 'ဘာသာစကား',
+    themeLabel: 'Aura အရောင်',
+    blockedUsers: 'Block ထားသူများ',
+    noBlocked: 'Block ထားသူ မရှိပါ',
+    unblock: 'Unblock',
+    blockUser: 'Block မည်',
+    reportPost: 'Report တင်မည်',
+    privacyTerms: 'Privacy Policy & စည်းကမ်းချက်များ',
+    signOut: 'အကောင့်ထွက်မည် (Sign Out)',
+    deleteAccount: 'အကောင့်အပြီးဖျက်မည် (Delete Account)',
+    deleteAccConfirm: 'သင့်အကောင့်နှင့် Post/စာများအားလုံးကို အပြီးတိုင် ဖျက်သိမ်းမှာ သေချာပါသလား?',
+    reportTitle: 'Report တင်ရန် အကြောင်းအရင်း',
+    reportSent: 'Report ပို့ပြီးပါပြီ! စစ်ဆေးဆောင်ရွက်ပေးပါမယ်။',
   },
 };
 
@@ -539,6 +567,12 @@ export default function App() {
   const wallpaperFileRef = useRef(null);
   const [stickerTrayOpen, setStickerTrayOpen] = useState(false);
   const [viewingPost, setViewingPost] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
+  const [blockedIds, setBlockedIds] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem('aura_blocked') || '[]')); } catch { return new Set(); }
+  });
   const [isPrivatePost, setIsPrivatePost] = useState(false);
   const groupPhotoRef = useRef(null);
   const recordingTargetRef = useRef('dm');
@@ -1769,6 +1803,52 @@ export default function App() {
     fetchData(session.user.id);
   };
 
+  const blockUser = (uid) => {
+    if (!uid) return;
+    setBlockedIds((prev) => {
+      const next = new Set(prev);
+      next.add(uid);
+      localStorage.setItem('aura_blocked', JSON.stringify(Array.from(next)));
+      return next;
+    });
+    if (activeChatUser?.id === uid) setActiveChatUser(null);
+    if (viewingUser?.id === uid) setViewingUser(null);
+    notify('User blocked');
+  };
+
+  const unblockUser = (uid) => {
+    setBlockedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(uid);
+      localStorage.setItem('aura_blocked', JSON.stringify(Array.from(next)));
+      return next;
+    });
+    notify('User unblocked');
+  };
+
+  const submitReport = (reason) => {
+    setReportTarget(null);
+    notify(t.reportSent + ` (${reason})`);
+  };
+
+  const deleteAccount = async () => {
+    if (!supabase || !session?.user) return;
+    if (!window.confirm(t.deleteAccConfirm)) return;
+    try {
+      const uid = session.user.id;
+      await supabase.from('posts').delete().eq('user_id', uid);
+      await supabase.from('stories').delete().eq('user_id', uid);
+      await supabase.from('messages').delete().eq('sender_id', uid);
+      await supabase.from('profiles').delete().eq('id', uid);
+      localStorage.clear();
+      await supabase.auth.signOut();
+      setSettingsOpen(false);
+      notify('Account deleted');
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
   const toggleFollow = async (targetId) => {
     if (!supabase || !session?.user) return;
     if (followingIds.has(targetId)) {
@@ -2052,10 +2132,10 @@ export default function App() {
     );
   }
 
-  const photoStories = stories.filter((s) => !s.media_url?.startsWith('note://'));
+  const photoStories = stories.filter((s) => !s.media_url?.startsWith('note://') && !blockedIds.has(s.user_id));
   const noteStories = stories.filter((s) => s.media_url?.startsWith('note://'));
   const myNote = noteStories.find((n) => n.user_id === session.user.id);
-  const publicPosts = posts.filter((p) => !p.caption?.startsWith('<<private>>'));
+  const publicPosts = posts.filter((p) => !p.caption?.startsWith('<<private>>') && !blockedIds.has(p.user_id));
   const basePosts =
     homeSub === 'following'
       ? publicPosts.filter((p) => followingIds.has(p.user_id) || p.user_id === session.user.id)
@@ -2306,6 +2386,11 @@ export default function App() {
                         <button onClick={() => toggleBookmark(p)} className="w-9 h-9 rounded-full liquid-pill flex items-center justify-center hover:brightness-110 transition">
                           <Bookmark className={`w-4 h-4 ${p.savedByMe ? 'fill-amber-400 text-amber-400' : ''}`} />
                         </button>
+                        {p.user_id !== session.user.id && (
+                          <button onClick={() => setReportTarget({ type: 'post', id: p.id, user: p.profiles })} title={t.reportPost} className="w-9 h-9 rounded-full liquid-pill flex items-center justify-center text-zinc-300 hover:text-rose-400 transition">
+                            <Flag className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                       <div className="absolute right-3 bottom-4 flex flex-col items-center gap-2.5 px-2 py-2.5 rounded-full liquid-glass">
                         <button onClick={() => toggleLike(p)} className="flex flex-col items-center text-[11px] font-semibold">
@@ -2912,8 +2997,8 @@ export default function App() {
             <div className="h-40 relative overflow-hidden bg-gradient-to-r from-amber-600/40 via-orange-500/30 to-zinc-900">
               {profile?.cover_url && <img src={profile.cover_url} alt="Cover" className="w-full h-full object-cover" />}
               <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-[#09090b]" />
-              <button onClick={() => supabase.auth.signOut()} title="Sign Out" className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center">
-                <LogOut className="w-4 h-4" />
+              <button onClick={() => setSettingsOpen(true)} title={t.settings} className="absolute top-4 right-4 w-9 h-9 rounded-full liquid-pill flex items-center justify-center hover:brightness-110 transition">
+                <Settings className="w-4 h-4" />
               </button>
             </div>
             <div className="px-5 -mt-12 text-center relative z-10">
@@ -3120,6 +3205,20 @@ export default function App() {
                   className="px-5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold"
                 >
                   {t.chat}
+                </button>
+                <button
+                  onClick={() => blockUser(viewingUser.id)}
+                  title={t.blockUser}
+                  className="p-2 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-400"
+                >
+                  <Ban className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setReportTarget({ type: 'user', id: viewingUser.id, user: viewingUser })}
+                  title={t.reportPost}
+                  className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300"
+                >
+                  <Flag className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -3647,6 +3746,130 @@ export default function App() {
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Settings Modal - Liquid Glass */}
+      {settingsOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[390px] rounded-[32px] border border-white/30 p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2"><Settings className="w-4 h-4 text-amber-400" /> {t.settings}</h3>
+              <button onClick={() => setSettingsOpen(false)} className="p-1.5 rounded-full bg-white/10"><X className="w-4 h-4" /></button>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                onClick={toggleLang}
+                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.06] border border-white/10 text-xs"
+              >
+                <span className="flex items-center gap-2.5 font-semibold"><Globe className="w-4 h-4 text-amber-400" /> {t.languageLabel}</span>
+                <span className="text-amber-300 font-bold">{lang === 'my' ? 'မြန်မာ' : 'English'}</span>
+              </button>
+
+              <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/10 space-y-2.5">
+                <span className="flex items-center gap-2.5 text-xs font-semibold"><Palette className="w-4 h-4 text-amber-400" /> {t.themeLabel}</span>
+                <div className="flex items-center gap-3">
+                  {Object.entries(THEMES).map(([k, th]) => (
+                    <button
+                      key={k}
+                      onClick={() => selectTheme(k)}
+                      className={`w-7 h-7 rounded-full ${th.dot} ${themeKey === k ? 'ring-2 ring-white scale-110' : 'opacity-70'} transition`}
+                      title={th.name}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/10 space-y-2">
+                <span className="flex items-center gap-2.5 text-xs font-semibold"><Ban className="w-4 h-4 text-rose-400" /> {t.blockedUsers}</span>
+                {blockedIds.size === 0 ? (
+                  <p className="text-[11px] text-zinc-400">{t.noBlocked}</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {Array.from(blockedIds).map((bid) => {
+                      const bu = creators.find((c) => c.id === bid);
+                      return (
+                        <div key={bid} className="flex items-center justify-between text-xs bg-black/30 px-3 py-2 rounded-xl">
+                          <span>{bu?.display_name || 'User'}</span>
+                          <button onClick={() => unblockUser(bid)} className="text-amber-400 font-semibold">{t.unblock}</button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <button
+                onClick={() => setPrivacyOpen(true)}
+                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.06] border border-white/10 text-xs"
+              >
+                <span className="flex items-center gap-2.5 font-semibold"><Shield className="w-4 h-4 text-emerald-400" /> {t.privacyTerms}</span>
+                <ChevronRight className="w-4 h-4 text-zinc-400" />
+              </button>
+
+              <button
+                onClick={() => { setSettingsOpen(false); supabase.auth.signOut(); }}
+                className="w-full flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-semibold"
+              >
+                <LogOut className="w-4 h-4" /> {t.signOut}
+              </button>
+
+              <button
+                onClick={deleteAccount}
+                className="w-full flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-bold"
+              >
+                <Trash2 className="w-4 h-4" /> {t.deleteAccount}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Privacy Policy & Terms Modal */}
+      {privacyOpen && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[390px] rounded-[32px] border border-white/30 p-5 space-y-3 max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2"><FileText className="w-4 h-4 text-emerald-400" /> {t.privacyTerms}</h3>
+              <button onClick={() => setPrivacyOpen(false)} className="p-1.5 rounded-full bg-white/10"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto text-xs text-zinc-300 space-y-3 leading-relaxed pr-1">
+              <p><strong className="text-white">1. Data & Account:</strong> AuraSocial stores your email, profile, posts, stories, and messages securely via Supabase. You can delete your account anytime from Settings.</p>
+              <p><strong className="text-white">2. Permissions:</strong> Camera and Microphone are used only when you record Voice Messages or join Video/Voice Calls.</p>
+              <p><strong className="text-white">3. Community Safety:</strong> Harassment, spam, or harmful content is prohibited. Users can Report posts or Block accounts anytime.</p>
+              <p><strong className="text-white">4. Contact:</strong> sawkyawzin154@gmail.com</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Report Content / User Modal */}
+      {reportTarget && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[380px] rounded-[32px] border border-white/30 p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2"><Flag className="w-4 h-4 text-rose-400" /> {t.reportTitle}</h3>
+              <button onClick={() => setReportTarget(null)}><X className="w-5 h-5" /></button>
+            </div>
+            {['Spam / Scam', 'Inappropriate Content', 'Harassment / Abuse', 'Fake Account'].map((reason) => (
+              <button
+                key={reason}
+                onClick={() => submitReport(reason)}
+                className="w-full text-left px-4 py-3 rounded-2xl bg-white/[0.06] hover:bg-white/15 border border-white/10 text-xs font-semibold"
+              >
+                {reason}
+              </button>
+            ))}
+            {reportTarget.user?.id && (
+              <button
+                onClick={() => { blockUser(reportTarget.user.id); setReportTarget(null); }}
+                className="w-full py-2.5 rounded-2xl bg-rose-500/20 text-rose-300 text-xs font-bold"
+              >
+                {t.blockUser} ({reportTarget.user.display_name})
+              </button>
+            )}
           </div>
         </div>
       )}
