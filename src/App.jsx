@@ -10,6 +10,34 @@ import { supabase, isSupabaseConfigured } from './lib/supabase';
 const isVideoUrl = (url = '') => /\.(mp4|webm|mov|m4v|3gp|mkv|ogv)(\?|$)/i.test(url);
 const DARK_VIDEO_POSTER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'%3E%3Crect width='1' height='1' fill='%2309090b'/%3E%3C/svg%3E";
 
+const isProfileVerified = (prof) =>
+  Boolean(prof?.verified || prof?.username?.toLowerCase() === 'sawkyawzin154_e485');
+
+const VerifiedBadge = ({ profile, className = 'w-4 h-4' }) => {
+  if (!isProfileVerified(profile)) return null;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`${className} shrink-0 inline-block drop-shadow-[0_0_6px_rgba(29,155,240,0.5)]`}
+      aria-label="Verified"
+      title="Verified"
+    >
+      <path
+        fill="#1D9BF0"
+        d="M12 2l2.1 1.7 2.7-.2 1.1 2.5 2.5 1.1-.2 2.7L22 12l-1.7 2.1.2 2.7-2.5 1.1-1.1 2.5-2.7-.2L12 22l-2.1-1.7-2.7.2-1.1-2.5-2.5-1.1.2-2.7L2 12l1.7-2.1-.2-2.7 2.5-1.1 1.1-2.5 2.7.2L12 2z"
+      />
+      <path
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M8.5 12.4l2.3 2.3 4.8-5.2"
+      />
+    </svg>
+  );
+};
+
 const STORY_GRADIENTS = [
   { id: 'amber', name: 'Sunset', bg: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 50%, #7c2d12 100%)' },
   { id: 'violet', name: 'Aurora', bg: 'linear-gradient(135deg, #7c3aed 0%, #db2777 55%, #1e1b4b 100%)' },
@@ -662,12 +690,12 @@ export default function App() {
           profiles:user_id (id, username, display_name, avatar_url, cover_url, bio, verified),
           likes (user_id, created_at, profiles:user_id (id, username, display_name, avatar_url)),
           bookmarks (user_id),
-          comments (id, body, created_at, user_id, profiles:user_id (id, username, display_name, avatar_url))
+          comments (id, body, created_at, user_id, profiles:user_id (id, username, display_name, avatar_url, verified))
         `)
         .order('created_at', { ascending: false }),
       supabase
         .from('stories')
-        .select('*, profiles:user_id (id, username, display_name, avatar_url, cover_url, bio)')
+        .select('*, profiles:user_id (id, username, display_name, avatar_url, cover_url, bio, verified)')
         .gt('expires_at', new Date().toISOString())
         .order('created_at', { ascending: false }),
       supabase
@@ -2071,7 +2099,7 @@ export default function App() {
     if (!supabase) return;
     const { data } = await supabase
       .from('comments')
-      .select('*, profiles:user_id (id, display_name, username, avatar_url)')
+      .select('*, profiles:user_id (id, display_name, username, avatar_url, verified)')
       .eq('post_id', postId)
       .order('created_at', { ascending: true });
     setComments(data || []);
@@ -2504,8 +2532,9 @@ export default function App() {
                       )}
                     </div>
                     <div className="absolute bottom-6 left-4 right-16 space-y-1">
-                      <button onClick={() => openCreatorProfile(currentReel.profiles)} className="text-sm font-bold hover:text-amber-300 transition">
-                        {currentReel.profiles?.display_name}
+                      <button onClick={() => openCreatorProfile(currentReel.profiles)} className="text-sm font-bold hover:text-amber-300 transition flex items-center gap-1">
+                        <span>{currentReel.profiles?.display_name}</span>
+                        <VerifiedBadge profile={currentReel.profiles} className="w-4 h-4" />
                       </button>
                       <p className="text-xs text-zinc-200">{currentReel.caption}</p>
                       <div className="flex items-center gap-1.5 text-[11px] text-zinc-300"><Music className="w-3.5 h-3.5" /><span>Original Audio</span></div>
@@ -2596,7 +2625,7 @@ export default function App() {
                       >
                         <Avatar profile={p.profiles} size="w-8 h-8" />
                         <div>
-                          <p className="text-xs font-semibold">{p.profiles?.display_name || 'Creator'}</p>
+                          <p className="text-xs font-semibold flex items-center gap-1"><span>{p.profiles?.display_name || 'Creator'}</span><VerifiedBadge profile={p.profiles} className="w-3.5 h-3.5" /></p>
                           <p className="text-[10px] text-zinc-300">@{p.profiles?.username}</p>
                         </div>
                       </button>
@@ -2746,7 +2775,7 @@ export default function App() {
                     <button onClick={() => openCreatorProfile(activeChatUser)} className="flex items-center gap-2.5 text-left min-w-0">
                       <Avatar profile={activeChatUser} size="w-9 h-9" online={onlineIds.has(activeChatUser.id)} />
                       <div className="min-w-0">
-                        <p className="text-sm font-bold truncate">{activeChatUser.display_name}</p>
+                        <p className="text-sm font-bold truncate flex items-center gap-1"><span className="truncate">{activeChatUser.display_name}</span><VerifiedBadge profile={activeChatUser} className="w-3.5 h-3.5" /></p>
                         <p className={`text-[11px] truncate ${peerTyping ? 'text-amber-400 font-semibold animate-pulse' : onlineIds.has(activeChatUser.id) ? 'text-emerald-400 font-medium' : 'text-zinc-400'}`}>
                           {peerTyping ? t.typing : onlineIds.has(activeChatUser.id) ? t.activeNow : `@${activeChatUser.username}`}
                         </p>
@@ -3243,7 +3272,7 @@ export default function App() {
                 <Avatar profile={profile} size="w-24 h-24 ring-4 ring-[#09090b]" textSize="text-2xl" />
               </div>
               <div className="mt-2.5 flex items-center justify-center gap-2">
-                <h2 className="text-lg font-bold">{profile?.display_name || 'Creator'}</h2>
+                <h2 className="text-lg font-bold flex items-center gap-1.5"><span>{profile?.display_name || 'Creator'}</span><VerifiedBadge profile={profile} className="w-4 h-4" /></h2>
                 <button
                   onClick={() => {
                     setEditName(profile?.display_name || '');
@@ -3408,7 +3437,7 @@ export default function App() {
               <div className="inline-block">
                 <Avatar profile={viewingUser} size="w-24 h-24 ring-4 ring-[#09090b]" textSize="text-2xl" />
               </div>
-              <h2 className="mt-2.5 text-lg font-bold">{viewingUser.display_name}</h2>
+              <h2 className="mt-2.5 text-lg font-bold flex items-center justify-center gap-1.5"><span>{viewingUser.display_name}</span><VerifiedBadge profile={viewingUser} className="w-4 h-4" /></h2>
               <p className="text-xs text-zinc-400">@{viewingUser.username}</p>
               <p className="text-xs text-zinc-300 mt-1.5">{viewingUser.bio || t.noBio}</p>
               <div className="mt-4 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-white/[0.04] border border-white/10 py-3 text-center backdrop-blur-md">
@@ -3731,7 +3760,7 @@ export default function App() {
                 <button onClick={() => { openCreatorProfile(activeStory.profiles); setActiveStoryGroup(null); }} className="flex items-center gap-2.5 text-left">
                   <Avatar profile={activeStory.profiles} size="w-8 h-8" />
                   <div>
-                    <p className="text-sm font-semibold leading-tight">{activeStory.profiles?.display_name}</p>
+                    <p className="text-sm font-semibold leading-tight flex items-center gap-1"><span>{activeStory.profiles?.display_name}</span><VerifiedBadge profile={activeStory.profiles} className="w-3.5 h-3.5" /></p>
                     {activeStoryGroup.length > 1 && (
                       <p className="text-[10px] text-zinc-400">{activeStoryIdx + 1} / {activeStoryGroup.length}</p>
                     )}
@@ -3836,7 +3865,7 @@ export default function App() {
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3.5">
               {comments.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center gap-2 py-10">
-                  <div className="w-12 h-12 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
+                  <div className="w-12 h-12 shrink-0 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
                     <MessageCircle className="w-5 h-5 text-amber-300" />
                   </div>
                   <p className="text-xs font-medium text-zinc-300">
@@ -3859,9 +3888,10 @@ export default function App() {
                       <div className="flex items-center justify-between gap-2 mb-0.5">
                         <button
                           onClick={() => { openCreatorProfile(c.profiles); setCommentPostId(null); }}
-                          className="text-xs font-bold text-amber-300 hover:underline truncate"
+                          className="text-xs font-bold text-amber-300 hover:underline truncate flex items-center gap-1"
                         >
-                          {c.profiles?.display_name || 'User'}
+                          <span className="truncate">{c.profiles?.display_name || 'User'}</span>
+                          <VerifiedBadge profile={c.profiles} className="w-3.5 h-3.5" />
                         </button>
                         {c.created_at && (
                           <span className="text-[10px] text-zinc-400 shrink-0">
@@ -4190,7 +4220,7 @@ export default function App() {
               <div className="flex items-center gap-2.5">
                 <Avatar profile={viewingPost.profiles} size="w-8 h-8" />
                 <div>
-                  <p className="text-xs font-bold">{viewingPost.profiles?.display_name}</p>
+                  <p className="text-xs font-bold flex items-center gap-1"><span>{viewingPost.profiles?.display_name}</span><VerifiedBadge profile={viewingPost.profiles} className="w-3.5 h-3.5" /></p>
                   <p className="text-[10px] text-zinc-400">@{viewingPost.profiles?.username}</p>
                 </div>
               </div>
