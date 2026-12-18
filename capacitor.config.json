@@ -1,0 +1,20 @@
+{
+  "appId": "app.aurasocial.mobile",
+  "appName": "AuraSocial",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://aurasocial-two.vercel.app",
+    "cleartext": false,
+    "allowNavigation": [
+      "aurasocial-two.vercel.app",
+      "*.supabase.co",
+      "*.vercel.app"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#09090b",
+    "webContentsDebuggingEnabled": false,
+    "captureInput": true
+  }
+}
