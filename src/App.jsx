@@ -8,6 +8,7 @@ import {
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
 const isVideoUrl = (url = '') => /\.(mp4|webm|mov|m4v|3gp|mkv|ogv)(\?|$)/i.test(url);
+const DARK_VIDEO_POSTER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'%3E%3Crect width='1' height='1' fill='%2309090b'/%3E%3C/svg%3E";
 
 const STORY_GRADIENTS = [
   { id: 'amber', name: 'Sunset', bg: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 50%, #7c2d12 100%)' },
@@ -2466,7 +2467,7 @@ export default function App() {
                   <div className="relative h-[calc(100vh-140px)] min-h-[520px] rounded-[28px] overflow-hidden bg-zinc-900 border border-white/10">
                     <div onClick={() => handleMediaTap(currentReel)} className="w-full h-full">
                       {isVideoUrl(currentReel.media_url) ? (
-                        <video src={currentReel.media_url} autoPlay loop muted playsInline controls className="w-full h-full object-cover" />
+                        <video src={currentReel.media_url} poster={DARK_VIDEO_POSTER} preload="metadata" autoPlay loop muted playsInline controls className="w-full h-full object-cover bg-zinc-950" />
                       ) : (
                         <img src={currentReel.media_url} alt="" className="w-full h-full object-cover" />
                       )}
@@ -2542,7 +2543,7 @@ export default function App() {
                               </div>
                             ) : vid ? (
                               <div className="w-12 h-12 rounded-full overflow-hidden relative bg-zinc-900">
-                                <video src={latest.media_url} muted playsInline className="w-full h-full object-cover" />
+                                <video src={`${latest.media_url}#t=0.1`} poster={DARK_VIDEO_POSTER} preload="metadata" muted playsInline className="w-full h-full object-cover bg-zinc-950" />
                                 <span className="absolute inset-0 flex items-center justify-center bg-black/30">
                                   <Play className="w-4 h-4 text-white fill-white" />
                                 </span>
@@ -2578,7 +2579,7 @@ export default function App() {
                             <p className="text-lg font-bold leading-relaxed text-amber-50">{p.caption}</p>
                           </div>
                         ) : isVideoUrl(p.media_url) ? (
-                          <video src={p.media_url} controls playsInline className="w-full h-[380px] object-cover" />
+                          <video src={p.media_url} poster={DARK_VIDEO_POSTER} preload="metadata" controls playsInline className="w-full h-[380px] object-cover bg-zinc-950" />
                         ) : (
                           <img src={p.media_url} alt="" className="w-full h-[380px] object-cover" />
                         )}
@@ -2874,7 +2875,7 @@ export default function App() {
                                           </div>
                                         ) : sIsVid ? (
                                           <>
-                                            <video src={sUrl} muted playsInline className="w-full h-full object-cover" />
+                                            <video src={`${sUrl}#t=0.1`} poster={DARK_VIDEO_POSTER} preload="metadata" muted playsInline className="w-full h-full object-cover bg-zinc-950" />
                                             <span className="absolute inset-0 flex items-center justify-center bg-black/30"><Play className="w-6 h-6 text-white fill-white" /></span>
                                           </>
                                         ) : (
@@ -2898,7 +2899,7 @@ export default function App() {
                                       {postMatch[2].startsWith('status://') ? (
                                         <div className="p-4 bg-gradient-to-br from-amber-950 to-zinc-900 text-xs font-semibold text-amber-100">{postMatch[3]}</div>
                                       ) : isVideoUrl(postMatch[2]) ? (
-                                        <video src={postMatch[2]} controls playsInline className="w-full h-36 object-cover" />
+                                        <video src={`${postMatch[2]}#t=0.1`} poster={DARK_VIDEO_POSTER} preload="metadata" controls playsInline className="w-full h-36 object-cover bg-zinc-950" />
                                       ) : (
                                         <img src={postMatch[2]} alt="" className="w-full h-36 object-cover" />
                                       )}
@@ -3313,7 +3314,8 @@ export default function App() {
                         <p className="text-xs font-semibold text-amber-100 line-clamp-5">{p.caption?.replace(/^<<private>>/, "")}</p>
                       </div>
                     ) : isVideoUrl(p.media_url) ? (
-                      <video src={p.media_url} className="w-full h-44 object-cover" />
+                      <video src={`${p.media_url}#t=0.1`} poster={DARK_VIDEO_POSTER} preload="metadata" muted playsInline className="w-full h-44 object-cover bg-zinc-950" />
+                      <span className="absolute bottom-2 left-2 w-6 h-6 rounded-full bg-black/65 backdrop-blur-md border border-white/20 flex items-center justify-center pointer-events-none"><Play className="w-3 h-3 text-white fill-white ml-0.5" /></span>
                     ) : (
                       <img src={p.media_url} alt="" className="w-full h-44 object-cover" />
                     )}
@@ -3468,7 +3470,7 @@ export default function App() {
                         <p className="text-xs font-semibold text-amber-100 line-clamp-5">{p.caption}</p>
                       </div>
                     ) : isVideoUrl(p.media_url) ? (
-                      <video src={p.media_url} controls playsInline className="w-full h-44 object-cover" />
+                      <video src={`${p.media_url}#t=0.1`} poster={DARK_VIDEO_POSTER} preload="metadata" controls playsInline className="w-full h-44 object-cover bg-zinc-950" />
                     ) : (
                       <img src={p.media_url} alt="" className="w-full h-44 object-cover" />
                     )}
@@ -3524,7 +3526,7 @@ export default function App() {
               {newFile ? (
                 <>
                   {newFile.type?.startsWith('video/') ? (
-                    <video src={URL.createObjectURL(newFile)} className="w-full h-full object-cover" controls />
+                    <video src={URL.createObjectURL(newFile)} poster={DARK_VIDEO_POSTER} preload="metadata" playsInline className="w-full h-full object-cover bg-zinc-950" controls />
                   ) : (
                     <img src={URL.createObjectURL(newFile)} alt="" className="w-full h-full object-cover" />
                   )}
@@ -3619,7 +3621,7 @@ export default function App() {
                   {storyFiles.length > 0 ? (
                     <>
                       {storyFiles[storyFiles.length - 1].type?.startsWith('video/') ? (
-                        <video src={URL.createObjectURL(storyFiles[storyFiles.length - 1])} muted playsInline controls className="w-full h-full object-cover" />
+                        <video src={URL.createObjectURL(storyFiles[storyFiles.length - 1])} poster={DARK_VIDEO_POSTER} preload="metadata" muted playsInline controls className="w-full h-full object-cover bg-zinc-950" />
                       ) : (
                         <img src={URL.createObjectURL(storyFiles[storyFiles.length - 1])} alt="" className="w-full h-full object-cover" />
                       )}
@@ -3748,7 +3750,7 @@ export default function App() {
                     <p className="text-xl font-bold text-white leading-relaxed whitespace-pre-wrap">{activeStory.caption}</p>
                   </div>
                 ) : isVid ? (
-                  <video key={activeStory.id} src={activeStory.media_url} autoPlay playsInline controls loop className="absolute inset-0 w-full h-full object-cover bg-black" />
+                  <video key={activeStory.id} src={activeStory.media_url} poster={DARK_VIDEO_POSTER} preload="metadata" autoPlay playsInline controls loop className="absolute inset-0 w-full h-full object-cover bg-black" />
                 ) : (
                   <img key={activeStory.id} src={activeStory.media_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
                 )}
@@ -3925,7 +3927,7 @@ export default function App() {
           className="fixed inset-0 z-50 bg-[#09090b] flex flex-col items-center justify-between overflow-hidden select-none"
         >
           {callState.video && callState.status !== 'incoming' && (
-            <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover bg-zinc-950" />
+            <video ref={remoteVideoRef} poster={DARK_VIDEO_POSTER} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover bg-zinc-950" />
           )}
 
           {!callState.video && callState.status === 'connected' && (
@@ -3966,7 +3968,7 @@ export default function App() {
               }
               className="fixed z-30 w-24 h-36 rounded-2xl overflow-hidden border-2 border-amber-400/75 bg-black shadow-2xl touch-none cursor-grab active:cursor-grabbing"
             >
-              <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-cover scale-x-[-1] pointer-events-none" />
+              <video ref={localVideoRef} poster={DARK_VIDEO_POSTER} autoPlay muted playsInline className="w-full h-full object-cover scale-x-[-1] pointer-events-none" />
             </div>
           )}
 
@@ -4197,7 +4199,7 @@ export default function App() {
                 <p className="text-base font-bold text-amber-50">{viewingPost.caption?.replace(/^<<private>>/, '')}</p>
               </div>
             ) : isVideoUrl(viewingPost.media_url) ? (
-              <video src={viewingPost.media_url} controls autoPlay playsInline className="w-full max-h-[60vh] object-contain bg-black" />
+              <video src={viewingPost.media_url} poster={DARK_VIDEO_POSTER} preload="metadata" controls autoPlay playsInline className="w-full max-h-[60vh] object-contain bg-black" />
             ) : (
               <img src={viewingPost.media_url} alt="" className="w-full max-h-[60vh] object-contain bg-black" />
             )}
