@@ -3,11 +3,26 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck, Sticker, Settings, Shield, Flag, Ban, FileText, ChevronRight
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck, Sticker, Settings, Shield, Flag, Ban, FileText, ChevronRight, ChevronLeft
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
-const isVideoUrl = (url = '') => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
+const isVideoUrl = (url = '') => /\.(mp4|webm|mov|m4v|3gp|mkv|ogv)(\?|$)/i.test(url);
+
+const STORY_GRADIENTS = [
+  { id: 'amber', name: 'Sunset', bg: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 50%, #7c2d12 100%)' },
+  { id: 'violet', name: 'Aurora', bg: 'linear-gradient(135deg, #7c3aed 0%, #db2777 55%, #1e1b4b 100%)' },
+  { id: 'ocean', name: 'Ocean', bg: 'linear-gradient(135deg, #06b6d4 0%, #2563eb 55%, #0f172a 100%)' },
+  { id: 'rose', name: 'Crimson', bg: 'linear-gradient(135deg, #f43f5e 0%, #be123c 55%, #4c0519 100%)' },
+  { id: 'gold', name: 'Midnight', bg: 'linear-gradient(135deg, #18181b 0%, #3f3f46 50%, #b45309 100%)' },
+  { id: 'emerald', name: 'Emerald', bg: 'linear-gradient(135deg, #10b981 0%, #0f766e 55%, #022c22 100%)' },
+];
+
+const getTextStoryBg = (mediaUrl = '') => {
+  if (!mediaUrl.startsWith('text://')) return null;
+  const idx = parseInt(mediaUrl.replace('text://', ''), 10);
+  return STORY_GRADIENTS[Number.isNaN(idx) ? 0 : idx % STORY_GRADIENTS.length]?.bg || STORY_GRADIENTS[0].bg;
+};
 
 const THEMES = {
   amber: {
@@ -149,7 +164,7 @@ const TEXT = {
     followedYou: 'started following you',
     pleaseWait: 'Please wait...',
     pickMedia: 'Select Photo / Video',
-    pickStoryPhoto: 'Select Story Photo',
+    pickStoryPhoto: 'Select Photos / Videos',
     changeCover: 'Change Cover Photo',
     cancel: 'Cancel',
     nameLabel: 'Name',
@@ -267,7 +282,7 @@ const TEXT = {
     followedYou: 'က သင့်ကို Follow လုပ်ခဲ့သည်',
     pleaseWait: 'ခဏစောင့်ပါ...',
     pickMedia: 'ဓာတ်ပုံ / ဗီဒီယို ရွေးမည်',
-    pickStoryPhoto: 'Story ပုံ ရွေးမည်',
+    pickStoryPhoto: 'ပုံ / ဗီဒီယို ရွေးမည် (အများကြီးရ)',
     changeCover: 'ကာဗာပုံ ပြောင်းမည်',
     cancel: 'ပယ်ဖျက်',
     nameLabel: 'အမည်',
@@ -479,9 +494,13 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
 
   const [storyModalOpen, setStoryModalOpen] = useState(false);
-  const [storyFile, setStoryFile] = useState(null);
+  const [storyFiles, setStoryFiles] = useState([]);
+  const [storyMode, setStoryMode] = useState('media');
+  const [storyBgIdx, setStoryBgIdx] = useState(0);
   const [storyCaption, setStoryCaption] = useState('');
-  const [activeStory, setActiveStory] = useState(null);
+  const [activeStoryGroup, setActiveStoryGroup] = useState(null);
+  const [activeStoryIdx, setActiveStoryIdx] = useState(0);
+  const activeStory = activeStoryGroup ? activeStoryGroup[activeStoryIdx] || activeStoryGroup[0] : null;
   const [storyReply, setStoryReply] = useState('');
   const [sharePost, setSharePost] = useState(null);
 
@@ -1380,7 +1399,7 @@ export default function App() {
     const { error } = await supabase.from('messages').insert({
       sender_id: session.user.id,
       receiver_id: activeStory.user_id,
-      body: `<<story:${activeStory.media_url}>>${msgText}`,
+      body: `<<story:${activeStory.media_url}>>${activeStory.media_url?.startsWith('text://') && activeStory.caption ? `${activeStory.caption} — ` : ''}${msgText}`,
     });
     if (error) {
       notify(error.message);
@@ -1601,23 +1620,51 @@ export default function App() {
   };
 
   const handlePublishStory = async () => {
-    if (!supabase || !session?.user || !storyFile) {
-      notify('Please select an image for your story.');
+    if (!supabase || !session?.user) return;
+    if (storyMode === 'text') {
+      if (!storyCaption.trim()) {
+        notify(lang === 'my' ? 'Story စာသား ရေးထည့်ပေးပါ' : 'Please write text for your story.');
+        return;
+      }
+      setUploading(true);
+      try {
+        const { error } = await supabase.from('stories').insert({
+          user_id: session.user.id,
+          media_url: `text://${storyBgIdx}`,
+          caption: storyCaption.trim(),
+        });
+        if (error) throw error;
+        setStoryCaption('');
+        setStoryMode('media');
+        setStoryModalOpen(false);
+        notify(lang === 'my' ? 'Text Story တင်ပြီးပါပြီ!' : 'Text Story added!');
+        fetchData(session.user.id);
+      } catch (err) {
+        notify(err.message);
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
+    if (!storyFiles.length) {
+      notify(lang === 'my' ? 'ပုံ သို့မဟုတ် ဗီဒီယို အနည်းဆုံး ၁ ခု ရွေးပေးပါ' : 'Please select at least one photo or video.');
       return;
     }
     setUploading(true);
     try {
-      const publicUrl = await uploadMedia(storyFile, 'story');
-      const { error } = await supabase.from('stories').insert({
-        user_id: session.user.id,
-        media_url: publicUrl,
-        caption: storyCaption,
-      });
-      if (error) throw error;
-      setStoryFile(null);
+      for (let i = 0; i < storyFiles.length; i += 1) {
+        const publicUrl = await uploadMedia(storyFiles[i], 'story');
+        const { error } = await supabase.from('stories').insert({
+          user_id: session.user.id,
+          media_url: publicUrl,
+          caption: storyCaption.trim(),
+        });
+        if (error) throw error;
+      }
+      setStoryFiles([]);
       setStoryCaption('');
       setStoryModalOpen(false);
-      notify('Story added!');
+      notify(lang === 'my' ? `Story ${storyFiles.length} ခု တင်ပြီးပါပြီ!` : `${storyFiles.length} story item(s) added!`);
       fetchData(session.user.id);
     } catch (err) {
       notify(err.message);
@@ -1654,7 +1701,14 @@ export default function App() {
       notify(error.message);
       return;
     }
-    setActiveStory(null);
+    const remaining = (activeStoryGroup || []).filter((s) => s.id !== story.id);
+    if (remaining.length > 0) {
+      setActiveStoryGroup(remaining);
+      setActiveStoryIdx(Math.min(activeStoryIdx, remaining.length - 1));
+    } else {
+      setActiveStoryGroup(null);
+      setActiveStoryIdx(0);
+    }
     notify('Story deleted!');
     fetchData(session.user.id);
   };
@@ -2133,6 +2187,13 @@ export default function App() {
   }
 
   const photoStories = stories.filter((s) => !s.media_url?.startsWith('note://') && !blockedIds.has(s.user_id));
+  const groupedStories = Object.values(
+    photoStories.reduce((acc, s) => {
+      if (!acc[s.user_id]) acc[s.user_id] = [];
+      acc[s.user_id].push(s);
+      return acc;
+    }, {})
+  ).map((grp) => grp.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)));
   const noteStories = stories.filter((s) => s.media_url?.startsWith('note://'));
   const myNote = noteStories.find((n) => n.user_id === session.user.id);
   const publicPosts = posts.filter((p) => !p.caption?.startsWith('<<private>>') && !blockedIds.has(p.user_id));
@@ -2329,16 +2390,43 @@ export default function App() {
                     </div>
                     <span className="text-[11px] text-zinc-400 font-medium">{t.addStory}</span>
                   </button>
-                  {photoStories.map((s) => (
-                    <button key={s.id} onClick={() => setActiveStory(s)} className="flex flex-col items-center gap-1.5 shrink-0">
-                      <div className="p-[2.5px] rounded-full bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300">
-                        <div className="p-[2px] rounded-full bg-[#09090b]">
-                          <img src={s.media_url} alt="" className="w-12 h-12 rounded-full object-cover" />
+                  {groupedStories.map((grp) => {
+                    const latest = grp[grp.length - 1];
+                    const textBg = getTextStoryBg(latest.media_url);
+                    const vid = isVideoUrl(latest.media_url);
+                    return (
+                      <button
+                        key={latest.user_id}
+                        onClick={() => { setActiveStoryGroup(grp); setActiveStoryIdx(0); }}
+                        className="flex flex-col items-center gap-1.5 shrink-0 relative"
+                      >
+                        <div className="p-[2.5px] rounded-full bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300 relative">
+                          <div className="p-[2px] rounded-full bg-[#09090b]">
+                            {textBg ? (
+                              <div style={{ background: textBg }} className="w-12 h-12 rounded-full flex items-center justify-center p-1 overflow-hidden">
+                                <span className="text-[8px] font-bold text-white leading-tight text-center line-clamp-2">{latest.caption || 'Aa'}</span>
+                              </div>
+                            ) : vid ? (
+                              <div className="w-12 h-12 rounded-full overflow-hidden relative bg-zinc-900">
+                                <video src={latest.media_url} muted playsInline className="w-full h-full object-cover" />
+                                <span className="absolute inset-0 flex items-center justify-center bg-black/30">
+                                  <Play className="w-4 h-4 text-white fill-white" />
+                                </span>
+                              </div>
+                            ) : (
+                              <img src={latest.media_url} alt="" className="w-12 h-12 rounded-full object-cover" />
+                            )}
+                          </div>
+                          {grp.length > 1 && (
+                            <span className="absolute -bottom-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-bold flex items-center justify-center border border-[#09090b]">
+                              {grp.length}
+                            </span>
+                          )}
                         </div>
-                      </div>
-                      <span className="text-[11px] text-zinc-300 font-medium max-w-[58px] truncate">{s.profiles?.display_name || 'Story'}</span>
-                    </button>
-                  ))}
+                        <span className="text-[11px] text-zinc-300 font-medium max-w-[58px] truncate">{latest.profiles?.display_name || 'Story'}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Feed Posts */}
@@ -2640,10 +2728,24 @@ export default function App() {
                                 const storyMatch = cleanBody?.match(/^<<story:([^>]+)>>(.*)$/s);
                                 const postMatch = cleanBody?.match(/^<<post:([^|]+)\|([^|]+)\|([^>]*)>>$/s);
                                 if (storyMatch) {
+                                  const sUrl = storyMatch[1];
+                                  const sTextBg = getTextStoryBg(sUrl);
+                                  const sIsVid = isVideoUrl(sUrl);
                                   return (
                                     <div className="space-y-1">
-                                      <div className="rounded-2xl overflow-hidden border border-amber-400/30 w-32 h-40 relative">
-                                        <img src={storyMatch[1]} alt="" className="w-full h-full object-cover" />
+                                      <div className="rounded-2xl overflow-hidden border border-amber-400/30 w-32 h-40 relative flex items-center justify-center">
+                                        {sTextBg ? (
+                                          <div style={{ background: sTextBg }} className="w-full h-full flex items-center justify-center p-2.5 text-center">
+                                            <span className="text-[10px] font-bold text-white line-clamp-4">Story</span>
+                                          </div>
+                                        ) : sIsVid ? (
+                                          <>
+                                            <video src={sUrl} muted playsInline className="w-full h-full object-cover" />
+                                            <span className="absolute inset-0 flex items-center justify-center bg-black/30"><Play className="w-6 h-6 text-white fill-white" /></span>
+                                          </>
+                                        ) : (
+                                          <img src={sUrl} alt="" className="w-full h-full object-cover" />
+                                        )}
                                         <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/65 text-[9px] text-amber-300">Story</span>
                                       </div>
                                       <div className={`px-3.5 py-2 rounded-2xl text-xs ${mine ? 'liquid-amber text-white' : 'liquid-pill text-zinc-100'}`}>
@@ -3329,12 +3431,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Add Story Modal - Luxury iOS Glass */}
+      {/* Add Story Modal - Luxury iOS Glass (Photo, Video, Multi & Text) */}
       {storyModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
           <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[400px] rounded-[32px] border border-white/30 p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <button onClick={() => { setStoryModalOpen(false); setStoryFile(null); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
+              <button onClick={() => { setStoryModalOpen(false); setStoryFiles([]); setStoryCaption(''); setStoryMode('media'); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
               <h3 className="text-sm font-bold flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-amber-400" /> {t.addStoryTitle}</h3>
               <button
                 onClick={handlePublishStory}
@@ -3345,81 +3447,221 @@ export default function App() {
               </button>
             </div>
 
-            <input ref={storyFileRef} type="file" accept="image/*" onChange={(e) => setStoryFile(e.target.files?.[0] || null)} className="hidden" />
-            <div
-              onClick={() => storyFileRef.current?.click()}
-              className="relative h-64 rounded-2xl bg-gradient-to-b from-amber-500/10 via-white/[0.03] to-black/40 border border-white/10 overflow-hidden flex items-center justify-center cursor-pointer group"
-            >
-              {storyFile ? (
-                <>
-                  <img src={URL.createObjectURL(storyFile)} alt="" className="w-full h-full object-cover" />
-                  <span className="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white">
-                    {t.change}
-                  </span>
-                </>
-              ) : (
-                <div className="px-4 py-2.5 rounded-full bg-white/10 backdrop-blur-md border border-amber-200/20 text-xs font-semibold text-zinc-100 flex items-center gap-2 group-hover:bg-white/15 transition shadow-lg">
-                  <Plus className="w-4 h-4 text-amber-400" />
-                  <ImageIcon className="w-4 h-4 text-amber-300" />
-                  <span>{t.pickStoryPhoto}</span>
-                </div>
-              )}
-            </div>
-
-            <input
-              type="text"
-              placeholder={t.storyCaption}
-              value={storyCaption}
-              onChange={(e) => setStoryCaption(e.target.value)}
-              className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/60"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* View Story Modal */}
-      {activeStory && (
-        <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
-          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[380px] rounded-[32px] overflow-hidden border border-white/30">
-            <div className="p-4 flex items-center justify-between">
-              <button onClick={() => { openCreatorProfile(activeStory.profiles); setActiveStory(null); }} className="flex items-center gap-2.5 text-left">
-                <Avatar profile={activeStory.profiles} size="w-8 h-8" />
-                <p className="text-sm font-semibold">{activeStory.profiles?.display_name}</p>
+            <div className="flex p-1 rounded-full bg-white/[0.07] border border-white/15">
+              <button
+                type="button"
+                onClick={() => setStoryMode('media')}
+                className={`flex-1 py-1.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition ${storyMode === 'media' ? 'bg-amber-400 text-zinc-950 shadow' : 'text-zinc-300'}`}
+              >
+                <ImageIcon className="w-3.5 h-3.5" /> {lang === 'my' ? 'ပုံ / ဗီဒီယို' : 'Photo / Video'}
               </button>
-              <div className="flex items-center gap-3">
-                {activeStory.user_id === session.user.id && (
-                  <button onClick={() => deleteStory(activeStory)} title="Delete Story" className="text-rose-400 hover:text-rose-300">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-                <button onClick={() => setActiveStory(null)}><X className="w-5 h-5" /></button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setStoryMode('text')}
+                className={`flex-1 py-1.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition ${storyMode === 'text' ? 'bg-amber-400 text-zinc-950 shadow' : 'text-zinc-300'}`}
+              >
+                <Type className="w-3.5 h-3.5" /> {lang === 'my' ? 'စာသား' : 'Text'}
+              </button>
             </div>
-            <div className="relative h-96 flex items-end p-5">
-              <img src={activeStory.media_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-              {activeStory.caption && <p className="relative z-10 text-sm text-white">{activeStory.caption}</p>}
-            </div>
-            {activeStory.user_id !== session.user.id && (
-              <div className="p-3 border-t border-white/10 flex items-center gap-2 bg-zinc-950/80">
+
+            {storyMode === 'media' ? (
+              <>
                 <input
-                  value={storyReply}
-                  onChange={(e) => setStoryReply(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && sendStoryReply()}
-                  placeholder={t.replyStory}
-                  className="flex-1 px-3.5 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
+                  ref={storyFileRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  multiple
+                  onChange={(e) => {
+                    const picked = Array.from(e.target.files || []);
+                    if (picked.length) setStoryFiles((prev) => [...prev, ...picked]);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
                 />
-                <button onClick={() => sendStoryReply('❤️')} className="p-2 rounded-full bg-white/10 hover:bg-rose-500/20 text-rose-400">
-                  <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
-                </button>
-                <button onClick={() => sendStoryReply()} className="p-2 rounded-full bg-amber-500 text-white">
-                  <Send className="w-4 h-4" />
-                </button>
-              </div>
+                <div
+                  onClick={() => storyFileRef.current?.click()}
+                  className="relative h-56 rounded-2xl bg-gradient-to-b from-amber-500/10 via-white/[0.03] to-black/40 border border-white/10 overflow-hidden flex items-center justify-center cursor-pointer group"
+                >
+                  {storyFiles.length > 0 ? (
+                    <>
+                      {storyFiles[storyFiles.length - 1].type?.startsWith('video/') ? (
+                        <video src={URL.createObjectURL(storyFiles[storyFiles.length - 1])} muted playsInline controls className="w-full h-full object-cover" />
+                      ) : (
+                        <img src={URL.createObjectURL(storyFiles[storyFiles.length - 1])} alt="" className="w-full h-full object-cover" />
+                      )}
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] font-bold text-amber-300">
+                        {storyFiles.length} {lang === 'my' ? 'ခု ရွေးထားသည်' : 'selected'}
+                      </span>
+                      <span className="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white flex items-center gap-1">
+                        <Plus className="w-3.5 h-3.5 text-amber-400" /> {lang === 'my' ? 'ထပ်ထည့်မည်' : 'Add more'}
+                      </span>
+                    </>
+                  ) : (
+                    <div className="px-4 py-2.5 rounded-full bg-white/10 backdrop-blur-md border border-amber-200/20 text-xs font-semibold text-zinc-100 flex items-center gap-2 group-hover:bg-white/15 transition shadow-lg">
+                      <Plus className="w-4 h-4 text-amber-400" />
+                      <ImageIcon className="w-4 h-4 text-amber-300" />
+                      <Video className="w-4 h-4 text-amber-300" />
+                      <span>{t.pickStoryPhoto}</span>
+                    </div>
+                  )}
+                </div>
+
+                {storyFiles.length > 1 && (
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    {storyFiles.map((f, idx) => (
+                      <div key={`${f.name}-${idx}`} className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-white/20">
+                        {f.type?.startsWith('video/') ? (
+                          <div className="w-full h-full bg-zinc-900 flex items-center justify-center"><Video className="w-4 h-4 text-amber-400" /></div>
+                        ) : (
+                          <img src={URL.createObjectURL(f)} alt="" className="w-full h-full object-cover" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setStoryFiles((prev) => prev.filter((_, i) => i !== idx)); }}
+                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 text-white flex items-center justify-center"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  placeholder={t.storyCaption}
+                  value={storyCaption}
+                  onChange={(e) => setStoryCaption(e.target.value)}
+                  className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/60"
+                />
+              </>
+            ) : (
+              <>
+                <div
+                  style={{ background: STORY_GRADIENTS[storyBgIdx].bg }}
+                  className="h-60 rounded-2xl p-5 flex items-center justify-center border border-white/20 shadow-inner"
+                >
+                  <textarea
+                    value={storyCaption}
+                    onChange={(e) => setStoryCaption(e.target.value)}
+                    placeholder={lang === 'my' ? 'ဒီနေ့ စိတ်ခံစားချက်ကို ရေးပါ...' : 'Write your story...'}
+                    rows={4}
+                    className="w-full bg-transparent text-center text-white text-lg font-bold placeholder:text-white/60 focus:outline-none resize-none leading-relaxed"
+                  />
+                </div>
+                <div className="flex items-center justify-center gap-2.5">
+                  {STORY_GRADIENTS.map((g, idx) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setStoryBgIdx(idx)}
+                      style={{ background: g.bg }}
+                      className={`w-8 h-8 rounded-full border-2 transition ${storyBgIdx === idx ? 'border-white scale-110 shadow-lg' : 'border-white/20 opacity-80'}`}
+                      title={g.name}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </div>
         </div>
       )}
+
+      {/* View Story Modal (Multi-Slide, Video & Text) */}
+      {activeStory && activeStoryGroup && (() => {
+        const textBg = getTextStoryBg(activeStory.media_url);
+        const isVid = isVideoUrl(activeStory.media_url);
+        const hasPrev = activeStoryIdx > 0;
+        const hasNext = activeStoryIdx < activeStoryGroup.length - 1;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
+            <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[380px] rounded-[32px] overflow-hidden border border-white/30">
+              {activeStoryGroup.length > 1 && (
+                <div className="px-4 pt-3 flex items-center gap-1">
+                  {activeStoryGroup.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveStoryIdx(idx)}
+                      className="flex-1 h-1 rounded-full overflow-hidden bg-white/25"
+                    >
+                      <div className={`h-full rounded-full ${idx <= activeStoryIdx ? 'bg-amber-400 w-full' : 'w-0'}`} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="p-4 flex items-center justify-between">
+                <button onClick={() => { openCreatorProfile(activeStory.profiles); setActiveStoryGroup(null); }} className="flex items-center gap-2.5 text-left">
+                  <Avatar profile={activeStory.profiles} size="w-8 h-8" />
+                  <div>
+                    <p className="text-sm font-semibold leading-tight">{activeStory.profiles?.display_name}</p>
+                    {activeStoryGroup.length > 1 && (
+                      <p className="text-[10px] text-zinc-400">{activeStoryIdx + 1} / {activeStoryGroup.length}</p>
+                    )}
+                  </div>
+                </button>
+                <div className="flex items-center gap-3">
+                  {activeStory.user_id === session.user.id && (
+                    <button onClick={() => deleteStory(activeStory)} title="Delete Story" className="text-rose-400 hover:text-rose-300">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                  <button onClick={() => setActiveStoryGroup(null)}><X className="w-5 h-5" /></button>
+                </div>
+              </div>
+              <div className="relative h-96 flex items-end p-5">
+                {textBg ? (
+                  <div style={{ background: textBg }} className="absolute inset-0 flex items-center justify-center p-7 text-center">
+                    <p className="text-xl font-bold text-white leading-relaxed whitespace-pre-wrap">{activeStory.caption}</p>
+                  </div>
+                ) : isVid ? (
+                  <video key={activeStory.id} src={activeStory.media_url} autoPlay playsInline controls loop className="absolute inset-0 w-full h-full object-cover bg-black" />
+                ) : (
+                  <img key={activeStory.id} src={activeStory.media_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                )}
+                {!textBg && (
+                  <>
+                    <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                    {activeStory.caption && <p className="relative z-10 text-sm text-white pointer-events-none">{activeStory.caption}</p>}
+                  </>
+                )}
+                {hasPrev && (
+                  <button
+                    onClick={() => setActiveStoryIdx((i) => Math.max(0, i - 1))}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                )}
+                {hasNext && (
+                  <button
+                    onClick={() => setActiveStoryIdx((i) => Math.min(activeStoryGroup.length - 1, i + 1))}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              {activeStory.user_id !== session.user.id && (
+                <div className="p-3 border-t border-white/10 flex items-center gap-2 bg-zinc-950/80">
+                  <input
+                    value={storyReply}
+                    onChange={(e) => setStoryReply(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && sendStoryReply()}
+                    placeholder={t.replyStory}
+                    className="flex-1 px-3.5 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
+                  />
+                  <button onClick={() => sendStoryReply('❤️')} className="p-2 rounded-full bg-white/10 hover:bg-rose-500/20 text-rose-400">
+                    <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
+                  </button>
+                  <button onClick={() => sendStoryReply()} className="p-2 rounded-full bg-amber-500 text-white">
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Comments Modal */}
       {commentPostId && (
