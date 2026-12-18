@@ -3797,27 +3797,115 @@ export default function App() {
         );
       })()}
 
-      {/* Comments Modal */}
+      {/* Comments Modal - TikTok/IG Liquid Glass Sheet */}
       {commentPostId && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end justify-center">
-          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[430px] border-t border-white/30 rounded-t-[32px] p-5 space-y-4 max-h-[70vh] flex flex-col">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">{t.comments}</h3>
-              <button onClick={() => setCommentPostId(null)}><X className="w-5 h-5" /></button>
+        <div
+          onClick={() => setCommentPostId(null)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={LIQUID_GLASS_STYLE}
+            className="w-full max-w-[430px] border-t border-white/30 rounded-t-[32px] h-[68vh] flex flex-col overflow-hidden"
+          >
+            {/* Top Grabber & Header */}
+            <div className="pt-2.5 pb-3 px-5 border-b border-white/10 shrink-0">
+              <div className="w-10 h-1 rounded-full bg-white/30 mx-auto mb-3" />
+              <div className="relative flex items-center justify-center">
+                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  <MessageCircle className="w-4 h-4 text-amber-400" />
+                  <span>{t.comments}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold text-amber-300">
+                    {comments.length}
+                  </span>
+                </h3>
+                <button
+                  onClick={() => setCommentPostId(null)}
+                  className="absolute right-0 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-zinc-200 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <div className="flex-1 overflow-y-auto space-y-2">
-              {comments.map((c) => (
-                <div key={c.id} className="bg-white/5 rounded-2xl px-3.5 py-2 text-xs">
-                  <button onClick={() => { openCreatorProfile(c.profiles); setCommentPostId(null); }} className="font-semibold text-amber-400 hover:underline">
-                    {c.profiles?.display_name}:{' '}
-                  </button>
-                  <span>{c.body}</span>
+
+            {/* Comments List */}
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3.5">
+              {comments.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center gap-2 py-10">
+                  <div className="w-12 h-12 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
+                    <MessageCircle className="w-5 h-5 text-amber-300" />
+                  </div>
+                  <p className="text-xs font-medium text-zinc-300">
+                    {lang === 'my' ? 'မှတ်ချက် မရှိသေးပါဘူး' : 'No comments yet'}
+                  </p>
+                  <p className="text-[11px] text-zinc-500">
+                    {lang === 'my' ? 'ပထမဆုံး မှတ်ချက်လေး ရေးလိုက်ပါ ✨' : 'Be the first to share your thoughts ✨'}
+                  </p>
                 </div>
-              ))}
+              ) : (
+                comments.map((c) => (
+                  <div key={c.id} className="flex items-start gap-2.5">
+                    <button
+                      onClick={() => { openCreatorProfile(c.profiles); setCommentPostId(null); }}
+                      className="shrink-0 mt-0.5"
+                    >
+                      <Avatar profile={c.profiles} size="w-8 h-8" />
+                    </button>
+                    <div className="flex-1 min-w-0 bg-white/[0.07] border border-white/10 rounded-2xl rounded-tl-md px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <button
+                          onClick={() => { openCreatorProfile(c.profiles); setCommentPostId(null); }}
+                          className="text-xs font-bold text-amber-300 hover:underline truncate"
+                        >
+                          {c.profiles?.display_name || 'User'}
+                        </button>
+                        {c.created_at && (
+                          <span className="text-[10px] text-zinc-400 shrink-0">
+                            {new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[13px] text-zinc-100 leading-relaxed break-words">{c.body}</p>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
-            <div className="flex gap-2">
-              <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={t.writeComment} className="flex-1 px-3.5 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs" />
-              <button onClick={sendComment} className="px-4 py-2 rounded-2xl bg-amber-500 text-xs font-semibold">{t.send}</button>
+
+            {/* Quick Emoji Strip + Modern Glass Input */}
+            <div className="px-4 pt-2 pb-5 border-t border-white/10 bg-black/30 backdrop-blur-xl space-y-2.5 shrink-0">
+              <div className="flex items-center justify-between px-1">
+                {['❤️', '🔥', '😂', '😍', '👏', '🥺', '✨'].map((emo) => (
+                  <button
+                    key={emo}
+                    type="button"
+                    onClick={() => setCommentText((prev) => `${prev}${emo}`)}
+                    className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 active:scale-90 flex items-center justify-center text-base transition"
+                  >
+                    {emo}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Avatar profile={profile} size="w-9 h-9 shrink-0" />
+                <div className="flex-1 flex items-center gap-2 rounded-full bg-white/[0.1] border border-white/20 pl-4 pr-1.5 py-1.5 focus-within:border-amber-400/70 transition">
+                  <input
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && commentText.trim() && sendComment()}
+                    placeholder={t.writeComment}
+                    className="flex-1 bg-transparent text-[13px] text-white placeholder:text-zinc-400 focus:outline-none min-w-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={sendComment}
+                    disabled={!commentText.trim()}
+                    className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 via-amber-400 to-orange-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(245,158,11,0.45)] disabled:opacity-40 active:scale-95 transition"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
