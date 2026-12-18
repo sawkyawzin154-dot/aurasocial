@@ -1067,8 +1067,8 @@ export default function App() {
               renegotiate: true,
               fromProfile: {
                 id: session?.user?.id,
-                display_name: myProfile?.display_name || 'User',
-                avatar_url: myProfile?.avatar_url || '',
+                display_name: profile?.display_name || 'User',
+                avatar_url: profile?.avatar_url || '',
               },
             },
           });
@@ -1085,7 +1085,7 @@ export default function App() {
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [callState?.status, callState?.peer?.id, session?.user?.id, myProfile?.display_name, myProfile?.avatar_url, lang]);
+  }, [callState?.status, callState?.peer?.id, session?.user?.id, profile?.display_name, profile?.avatar_url, lang]);
 
   // Track PiP enter/leave on remote video
   useEffect(() => {
