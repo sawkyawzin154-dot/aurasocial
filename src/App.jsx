@@ -3314,8 +3314,10 @@ export default function App() {
                         <p className="text-xs font-semibold text-amber-100 line-clamp-5">{p.caption?.replace(/^<<private>>/, "")}</p>
                       </div>
                     ) : isVideoUrl(p.media_url) ? (
-                      <video src={`${p.media_url}#t=0.1`} poster={DARK_VIDEO_POSTER} preload="metadata" muted playsInline className="w-full h-44 object-cover bg-zinc-950" />
-                      <span className="absolute bottom-2 left-2 w-6 h-6 rounded-full bg-black/65 backdrop-blur-md border border-white/20 flex items-center justify-center pointer-events-none"><Play className="w-3 h-3 text-white fill-white ml-0.5" /></span>
+                      <>
+                        <video src={`${p.media_url}#t=0.1`} poster={DARK_VIDEO_POSTER} preload="metadata" muted playsInline className="w-full h-44 object-cover bg-zinc-950" />
+                        <span className="absolute bottom-2 left-2 w-6 h-6 rounded-full bg-black/65 backdrop-blur-md border border-white/20 flex items-center justify-center pointer-events-none"><Play className="w-3 h-3 text-white fill-white ml-0.5" /></span>
+                      </>
                     ) : (
                       <img src={p.media_url} alt="" className="w-full h-44 object-cover" />
                     )}
