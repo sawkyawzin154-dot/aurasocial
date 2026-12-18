@@ -15,6 +15,6 @@
   "android": {
     "backgroundColor": "#09090b",
     "webContentsDebuggingEnabled": false,
-    "captureInput": true
+    "captureInput": false
   }
 }
