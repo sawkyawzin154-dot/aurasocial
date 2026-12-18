@@ -29,7 +29,26 @@ jobs:
       - name: Install dependencies & Capacitor 6
         run: |
           mkdir -p dist
-          echo '<!doctype html><html><body>Loading AuraSocial...</body></html>' > dist/index.html
+          cat << 'HTMLEOF' > dist/index.html
+          <!doctype html>
+          <html>
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width,initial-scale=1" />
+              <meta http-equiv="refresh" content="0;url=https://aurasocial-two.vercel.app" />
+              <style>
+                body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#09090b;color:#fbbf24;font-family:sans-serif;gap:12px}
+                .spin{width:32px;height:32px;border:3px solid rgba(251,191,36,.25);border-top-color:#fbbf24;border-radius:50%;animation:s 0.8s linear infinite}
+                @keyframes s{to{transform:rotate(360deg)}}
+              </style>
+            </head>
+            <body>
+              <div class="spin"></div>
+              <div style="font-size:13px;color:#e4e4e7">Loading AuraSocial...</div>
+              <script>window.location.replace("https://aurasocial-two.vercel.app");</script>
+            </body>
+          </html>
+          HTMLEOF
           npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
 
       - name: Add Android platform
@@ -56,6 +75,7 @@ jobs:
               xml = f.read()
 
           perms = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
               '<uses-permission android:name="android.permission.CAMERA" />',
               '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
               '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
@@ -102,6 +122,7 @@ jobs:
           import android.util.Rational;
           import android.webkit.JavascriptInterface;
           import android.webkit.PermissionRequest;
+          import android.webkit.WebSettings;
           import android.webkit.WebView;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
@@ -112,6 +133,7 @@ jobs:
 
           public class MainActivity extends BridgeActivity {
               private static final int REQ_MEDIA_PERMS = 1001;
+              private static final String LIVE_URL = "https://aurasocial-two.vercel.app";
               private volatile boolean callActive = false;
 
               public class AuraNativeBridge {
@@ -132,7 +154,11 @@ jobs:
                   requestNativeMediaPermissions();
                   if (getBridge() != null && getBridge().getWebView() != null) {
                       WebView webView = getBridge().getWebView();
-                      webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+                      WebSettings settings = webView.getSettings();
+                      settings.setJavaScriptEnabled(true);
+                      settings.setDomStorageEnabled(true);
+                      settings.setDatabaseEnabled(true);
+                      settings.setMediaPlaybackRequiresUserGesture(false);
                       webView.addJavascriptInterface(new AuraNativeBridge(), "AuraNative");
                       webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
                           @Override
@@ -140,6 +166,7 @@ jobs:
                               runOnUiThread(() -> request.grant(request.getResources()));
                           }
                       });
+                      webView.loadUrl(LIVE_URL);
                   }
               }
 
