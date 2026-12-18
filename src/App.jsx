@@ -2481,7 +2481,7 @@ export default function App() {
                         className="flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/10 border border-white/10 shrink-0 hover:bg-white/15 transition"
                       >
                         <Avatar profile={c} size="w-5 h-5" />
-                        <span className="text-[11px] font-semibold">{c.display_name}</span>
+                        <span className="text-[11px] font-semibold flex items-center gap-1">{c.display_name}<VerifiedBadge profile={c} className="w-3 h-3" /></span>
                       </button>
                     ))}
                   </div>
@@ -2724,7 +2724,7 @@ export default function App() {
                     <button onClick={() => openCreatorProfile(c)} className="flex items-center gap-3 min-w-0 text-left">
                       <Avatar profile={c} size="w-10 h-10" online={onlineIds.has(c.id)} />
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold truncate">{c.display_name}</p>
+                        <p className="text-sm font-semibold truncate flex items-center gap-1"><span className="truncate">{c.display_name}</span><VerifiedBadge profile={c} className="w-3.5 h-3.5" /></p>
                         <p className="text-xs text-zinc-400 truncate">@{c.username}</p>
                       </div>
                     </button>
@@ -3245,7 +3245,7 @@ export default function App() {
                         <button key={c.id} onClick={() => setActiveChatUser(c)} className="w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
                           <Avatar profile={c} size="w-11 h-11" online={onlineIds.has(c.id)} />
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold truncate">{c.display_name}</p>
+                            <p className="text-sm font-semibold truncate flex items-center gap-1"><span className="truncate">{c.display_name}</span><VerifiedBadge profile={c} className="w-3.5 h-3.5" /></p>
                             <p className="text-xs text-zinc-400 truncate">{preview}</p>
                           </div>
                         </button>
@@ -4069,7 +4069,7 @@ export default function App() {
                 <div key={c.id} className="flex items-center justify-between p-2.5 rounded-2xl bg-white/5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Avatar profile={c} size="w-9 h-9" online={onlineIds.has(c.id)} />
-                    <span className="text-xs font-semibold truncate">{c.display_name}</span>
+                    <span className="text-xs font-semibold truncate flex items-center gap-1"><span className="truncate">{c.display_name}</span><VerifiedBadge profile={c} className="w-3.5 h-3.5" /></span>
                   </div>
                   <button
                     onClick={() => forwardPostToFriend(c)}
@@ -4119,7 +4119,7 @@ export default function App() {
                   >
                     <div className="flex items-center gap-2.5">
                       <Avatar profile={c} size="w-8 h-8" />
-                      <span className="text-xs font-semibold">{c.display_name}</span>
+                      <span className="text-xs font-semibold flex items-center gap-1">{c.display_name}<VerifiedBadge profile={c} className="w-3.5 h-3.5" /></span>
                     </div>
                     {picked && <Check className="w-4 h-4 text-amber-400" />}
                   </button>
