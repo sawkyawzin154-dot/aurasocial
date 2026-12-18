@@ -3,7 +3,7 @@ import {
   Home, Users, MessageSquare, User, Plus, Search, Bell, Heart,
   MessageCircle, Send, Bookmark, Image as ImageIcon,
   Video, Lock, X, LogOut, Music, ChevronUp, ChevronDown, Play,
-  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck, Sticker, Settings, Shield, Flag, Ban, FileText, ChevronRight, ChevronLeft
+  ArrowLeft, Camera, Trash2, Mail, Eye, EyeOff, Sparkles, KeyRound, Globe, Phone, PhoneOff, Mic, MicOff, Square, ThumbsUp, VideoOff, Pause, SmilePlus, Reply, Type, Quote, Palette, Check, CheckCheck, Sticker, Settings, Shield, Flag, Ban, FileText, ChevronRight, ChevronLeft, PictureInPicture2
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 
@@ -549,6 +549,9 @@ export default function App() {
   const localStreamRef = useRef(null);
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
+  const wakeLockRef = useRef(null);
+  const callStateRef = useRef(null);
+  const [isPiP, setIsPiP] = useState(false);
   const callChannelRef = useRef(null);
   const remoteStreamRef = useRef(null);
   const pendingIceRef = useRef([]);
@@ -992,9 +995,24 @@ export default function App() {
     setCallState(null);
     setCallSeconds(0);
     setPipPos({ x: null, y: null });
+    if (document.pictureInPictureElement) {
+      document.exitPictureInPicture?.().catch(() => {});
+    }
+    setIsPiP(false);
+    if (wakeLockRef.current) {
+      wakeLockRef.current.release?.().catch(() => {});
+      wakeLockRef.current = null;
+    }
     setMicMuted(false);
     setCamOff(false);
   }, []);
+
+  useEffect(() => {
+    callStateRef.current = callState;
+    try {
+      window.AuraNative?.setCallActive?.(callState?.status === 'connected');
+    } catch {}
+  }, [callState]);
 
   useEffect(() => {
     if (callState?.status !== 'connected') {
@@ -1005,6 +1023,104 @@ export default function App() {
     const id = setInterval(() => setCallSeconds((s) => s + 1), 1000);
     return () => clearInterval(id);
   }, [callState?.status]);
+
+  // Keep screen awake + auto-reconnect when returning from another app (e.g. TikTok)
+  useEffect(() => {
+    if (!callState) {
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release?.().catch(() => {});
+        wakeLockRef.current = null;
+      }
+      return;
+    }
+    const reqWake = async () => {
+      try {
+        if ('wakeLock' in navigator && !wakeLockRef.current) {
+          wakeLockRef.current = await navigator.wakeLock.request('screen');
+        }
+      } catch {}
+    };
+    reqWake();
+
+    const tryReconnect = async () => {
+      const pc = pcRef.current;
+      const st = callStateRef.current;
+      if (!pc || !st || st.status !== 'connected' || !callChannelRef.current) return;
+      if (remoteVideoRef.current && remoteStreamRef.current) {
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        remoteVideoRef.current.play?.().catch(() => {});
+      }
+      if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
+        try {
+          pc.restartIce?.();
+          const offer = await pc.createOffer({ iceRestart: true });
+          await pc.setLocalDescription(offer);
+          callChannelRef.current.send({
+            type: 'broadcast',
+            event: 'call-signal',
+            payload: {
+              type: 'offer',
+              to: st.peer.id,
+              video: st.video,
+              sdp: offer,
+              callId: activeCallIdRef.current,
+              renegotiate: true,
+              fromProfile: {
+                id: session?.user?.id,
+                display_name: myProfile?.display_name || 'User',
+                avatar_url: myProfile?.avatar_url || '',
+              },
+            },
+          });
+          notify(lang === 'my' ? 'ဖုန်းလိုင်း ပြန်ချိတ်နေပါသည်...' : 'Reconnecting call...');
+        } catch {}
+      }
+    };
+
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        reqWake();
+        setTimeout(tryReconnect, 500);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [callState?.status, callState?.peer?.id, session?.user?.id, myProfile?.display_name, myProfile?.avatar_url, lang]);
+
+  // Track PiP enter/leave on remote video
+  useEffect(() => {
+    const el = remoteVideoRef.current;
+    if (!el) return;
+    const onEnter = () => setIsPiP(true);
+    const onLeave = () => setIsPiP(false);
+    el.addEventListener?.('enterpictureinpicture', onEnter);
+    el.addEventListener?.('leavepictureinpicture', onLeave);
+    return () => {
+      el.removeEventListener?.('enterpictureinpicture', onEnter);
+      el.removeEventListener?.('leavepictureinpicture', onLeave);
+    };
+  }, [callState?.status, callState?.video]);
+
+  const togglePiP = async () => {
+    if (window.AuraNative?.enterPiP) {
+      try { window.AuraNative.enterPiP(); return; } catch {}
+    }
+    const el = remoteVideoRef.current;
+    if (!el || !callState?.video) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        return;
+      }
+      if (!document.pictureInPictureEnabled || typeof el.requestPictureInPicture !== 'function') {
+        notify(lang === 'my' ? 'ဒီ Browser မှာ PiP မထောက်ပံ့ပါ — Floating Window သုံးကြည့်ပါ' : 'PiP is not supported in this browser.');
+        return;
+      }
+      await el.requestPictureInPicture();
+    } catch {
+      notify(lang === 'my' ? 'PiP ဖွင့်မရပါ — Video ပေါ်လာမှ ထပ်နှိပ်ကြည့်ပါ' : 'Could not open PiP right now.');
+    }
+  };
 
   // Online Presence + Live Emoji Reactions
   useEffect(() => {
@@ -1092,6 +1208,19 @@ export default function App() {
     ch.on('broadcast', { event: 'call-signal' }, async ({ payload }) => {
       if (payload.to !== myId) return;
       if (payload.type === 'offer') {
+        if (payload.renegotiate && pcRef.current) {
+          try {
+            await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+            const answer = await pcRef.current.createAnswer();
+            await pcRef.current.setLocalDescription(answer);
+            ch.send({
+              type: 'broadcast',
+              event: 'call-signal',
+              payload: { type: 'answer', to: payload.fromProfile?.id, sdp: answer },
+            });
+          } catch {}
+          return;
+        }
         if (payload.callId && activeCallIdRef.current === payload.callId) return;
         activeCallIdRef.current = payload.callId || 'incoming';
         setCallState({
@@ -1167,6 +1296,11 @@ export default function App() {
       if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = remoteStreamRef.current;
         remoteVideoRef.current.play?.().catch(() => {});
+      }
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed' && callStateRef.current?.status === 'connected' && callChannelRef.current) {
+        pc.restartIce?.();
       }
     };
     pcRef.current = pc;
@@ -3770,9 +3904,20 @@ export default function App() {
                   {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                 </button>
                 {callState.video && (
-                  <button onClick={toggleCam} className={`w-12 h-12 rounded-full backdrop-blur-md flex items-center justify-center ${camOff ? 'bg-white text-black' : 'bg-white/20 text-white'}`}>
-                    {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
-                  </button>
+                  <>
+                    <button onClick={toggleCam} className={`w-12 h-12 rounded-full backdrop-blur-md flex items-center justify-center ${camOff ? 'bg-white text-black' : 'bg-white/20 text-white'}`}>
+                      {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+                    </button>
+                    {callState.status === 'connected' && (
+                      <button
+                        onClick={togglePiP}
+                        title="Floating Video (PiP)"
+                        className={`w-12 h-12 rounded-full backdrop-blur-md flex items-center justify-center ${isPiP ? 'bg-amber-400 text-zinc-950' : 'bg-white/20 text-white'}`}
+                      >
+                        <PictureInPicture2 className="w-5 h-5" />
+                      </button>
+                    )}
+                  </>
                 )}
                 <button onClick={endCall} className="w-14 h-14 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg">
                   <PhoneOff className="w-6 h-6" />
