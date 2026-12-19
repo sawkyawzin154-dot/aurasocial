@@ -2945,7 +2945,7 @@ export default function App() {
                                   return <VoiceBubble url={cleanBody.slice(7)} mine={mine} />;
                                 }
                                 return (
-                                  <div className={`px-3.5 py-2 rounded-2xl text-xs ${cleanBody === '👍' || cleanBody === '❤️' ? 'text-2xl bg-transparent px-1' : mine ? 'liquid-amber text-white' : 'liquid-pill text-zinc-100'}`}>
+                                  <div className={cleanBody === '👍' || cleanBody === '❤️' ? 'text-5xl leading-none bg-transparent px-1 py-1 select-none drop-shadow-md' : `px-3.5 py-2 rounded-2xl text-xs ${mine ? 'liquid-amber text-white' : 'liquid-pill text-zinc-100'}`}>
                                     {cleanBody}
                                   </div>
                                 );
@@ -3020,13 +3020,13 @@ export default function App() {
                         ))}
                       </div>
                     )}
-                    <div style={LIQUID_GLASS_STYLE} className="relative z-10 flex items-center gap-1.5 mx-3 mb-2 px-3 py-2 rounded-[26px] border border-white/30">
+                    <div style={LIQUID_GLASS_STYLE} className="relative z-10 flex items-center gap-1 mx-2 mb-2 px-2 py-1.5 rounded-[26px] border border-white/30">
                     <input ref={chatPhotoRef} type="file" accept="image/*" onChange={sendChatPhoto} className="hidden" />
                     <button
                       type="button"
                       disabled={sendingPhoto}
                       onClick={() => chatPhotoRef.current?.click()}
-                      className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0"
+                      className="p-1.5 rounded-full text-amber-400 hover:bg-white/10 shrink-0"
                       title="Send Photo"
                     >
                       <ImageIcon className="w-5 h-5" />
@@ -3034,7 +3034,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => startVoiceRecord('dm')}
-                      className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0"
+                      className="p-1.5 rounded-full text-amber-400 hover:bg-white/10 shrink-0"
                       title="Voice Message"
                     >
                       <Mic className="w-5 h-5" />
@@ -3042,7 +3042,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setStickerTrayOpen((v) => !v)}
-                      className={`p-2 rounded-full hover:bg-white/10 shrink-0 transition ${stickerTrayOpen ? 'bg-amber-500/20 text-amber-300' : 'text-amber-400'}`}
+                      className={`p-1.5 rounded-full hover:bg-white/10 shrink-0 transition ${stickerTrayOpen ? 'bg-amber-500/20 text-amber-300' : 'text-amber-400'}`}
                       title="Stickers"
                     >
                       <Sticker className="w-5 h-5" />
@@ -3052,14 +3052,14 @@ export default function App() {
                       onChange={(e) => { setChatInput(e.target.value); emitTyping(); }}
                       onKeyDown={(e) => e.key === 'Enter' && sendDirectMessage()}
                       placeholder={sendingPhoto ? t.uploading : t.msgPlaceholder}
-                      className="flex-1 px-4 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
+                      className="flex-1 min-w-0 px-3 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
                     />
                     {chatInput.trim() ? (
-                      <button onClick={sendDirectMessage} className="p-2.5 rounded-full bg-amber-500 text-white shrink-0">
+                      <button onClick={sendDirectMessage} className="p-2 rounded-full bg-amber-500 text-white shrink-0">
                         <Send className="w-4 h-4" />
                       </button>
                     ) : (
-                      <button onClick={sendThumbsUp} className="p-2 rounded-full text-amber-400 hover:bg-white/10 shrink-0" title="Like">
+                      <button onClick={sendThumbsUp} className="p-1.5 rounded-full text-amber-400 hover:bg-white/10 shrink-0" title="Like">
                         <ThumbsUp className="w-5 h-5" />
                       </button>
                     )}
@@ -3152,7 +3152,7 @@ export default function App() {
                         onChange={(e) => setChatInput(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && sendGroupMessage()}
                         placeholder={sendingPhoto ? t.uploading : t.msgPlaceholder}
-                        className="flex-1 px-4 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs focus:outline-none focus:border-amber-400"
                       />
                       <button onClick={() => sendGroupMessage()} className="p-2.5 rounded-full bg-amber-500 text-white shrink-0">
                         <Send className="w-4 h-4" />
