@@ -2442,28 +2442,7 @@ export default function App() {
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1.5">
-                <div className="relative">
-                  <button onClick={() => setThemePickerOpen((v) => !v)} title="Aura Color" className="w-8 h-8 rounded-full liquid-pill flex items-center justify-center hover:brightness-110 transition">
-                    <Palette className="w-4 h-4 text-amber-400" />
-                  </button>
-                  {themePickerOpen && (
-                    <div className="absolute right-0 mt-2 p-2 rounded-2xl bg-zinc-900/95 border border-white/15 flex items-center gap-2 shadow-2xl z-50">
-                      {Object.entries(THEMES).map(([k, th]) => (
-                        <button
-                          key={k}
-                          onClick={() => selectTheme(k)}
-                          className={`w-6 h-6 rounded-full ${th.dot} ${themeKey === k ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'} transition`}
-                          title={th.name}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <button onClick={toggleLang} title="Switch Language" className="px-2.5 h-8 rounded-full liquid-pill text-[11px] font-semibold flex items-center gap-1 hover:brightness-110 transition">
-                  <Globe className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{lang === 'my' ? 'MY' : 'EN'}</span>
-                </button>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setFeedSearch(''); }} className={`w-8 h-8 rounded-full flex items-center justify-center transition ${searchOpen ? 'bg-amber-500 text-zinc-950' : 'bg-white/10'}`}><Search className="w-4 h-4" /></button>
                 <button onClick={() => setNavTab('notifications')} className="relative w-8 h-8 rounded-full liquid-pill flex items-center justify-center hover:brightness-110 transition">
                   <Bell className="w-4 h-4" />
@@ -3411,9 +3390,9 @@ export default function App() {
             <div className="relative -top-5">
               <button
                 onClick={() => setCreateOpen(true)}
-                className={`w-14 h-14 rounded-b-full rounded-tr-full rounded-tl-xl -rotate-45 bg-gradient-to-tr ${theme.btn} text-white flex items-center justify-center ${theme.shadow} border border-white/45 shadow-[inset_0_2px_5px_rgba(255,255,255,0.65)] hover:scale-105 active:scale-95 transition`}
+                className={`w-14 h-14 rounded-full bg-gradient-to-tr ${theme.btn} text-white flex items-center justify-center ${theme.shadow} border border-white/45 shadow-[inset_0_2px_5px_rgba(255,255,255,0.65)] hover:scale-105 active:scale-95 transition`}
               >
-                <Plus className="w-7 h-7 rotate-45" />
+                <Plus className="w-7 h-7" />
               </button>
             </div>
 
