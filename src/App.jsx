@@ -13,6 +13,12 @@ const DARK_VIDEO_POSTER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 const isProfileVerified = (prof) =>
   Boolean(prof?.verified || prof?.username?.toLowerCase() === 'sawkyawzin154_e485');
 
+const getProfileFrame = (prof) => {
+  if (prof?.avatar_frame) return prof.avatar_frame;
+  if (prof?.username?.toLowerCase() === 'sawkyawzin154_e485') return '/frames/gear-clouds.png';
+  return null;
+};
+
 const VerifiedBadge = ({ profile, className = 'w-4 h-4' }) => {
   if (!isProfileVerified(profile)) return null;
   return (
@@ -368,6 +374,7 @@ const TEXT = {
 };
 
 function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = false }) {
+  const frameUrl = getProfileFrame(profile);
   return (
     <div className="relative inline-block shrink-0">
       {profile?.avatar_url ? (
@@ -381,8 +388,16 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = fals
           {(profile?.display_name || 'A')[0].toUpperCase()}
         </div>
       )}
+      {frameUrl && (
+        <img
+          src={frameUrl}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[142%] h-[142%] max-w-none object-contain z-10 drop-shadow-[0_0_6px_rgba(192,132,252,0.55)]"
+        />
+      )}
       {online && (
-        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#09090b]" />
+        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#09090b] z-20" />
       )}
     </div>
   );
