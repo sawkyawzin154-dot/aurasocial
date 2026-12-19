@@ -95,10 +95,11 @@ const WALLPAPERS = [
 const NOTE_EMOJIS = ['🎵', '☕', '💻', '❤️', '😴', '✨', '🔥', '🥹'];
 
 const LIQUID_GLASS_STYLE = {
-  background: 'linear-gradient(145deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.05) 50%, rgba(255,255,255,0.12) 100%)',
-  backdropFilter: 'blur(26px) saturate(190%)',
-  WebkitBackdropFilter: 'blur(26px) saturate(190%)',
-  boxShadow: 'inset 0 1.5px 2px rgba(255,255,255,0.48), inset 0 -1px 2px rgba(255,255,255,0.12), 0 16px 38px rgba(0,0,0,0.65)',
+  background: 'linear-gradient(145deg, rgba(255,255,255,0.16) 0%, rgba(20,20,24,0.58) 52%, rgba(255,255,255,0.10) 100%)',
+  backdropFilter: 'blur(10px) saturate(140%)',
+  WebkitBackdropFilter: 'blur(10px) saturate(140%)',
+  boxShadow: 'inset 0 1px 1.5px rgba(255,255,255,0.42), inset 0 -1px 1.5px rgba(255,255,255,0.10), 0 10px 24px rgba(0,0,0,0.55)',
+  transform: 'translateZ(0)',
 };
 
 const AURA_STICKERS = [
@@ -487,6 +488,7 @@ export default function App() {
   };
 
   const [session, setSession] = useState(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [profile, setProfile] = useState(null);
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
@@ -804,10 +806,14 @@ export default function App() {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s);
+      setSessionChecked(true);
       if (s?.user) fetchData(s.user.id);
+    }).catch(() => {
+      setSessionChecked(true);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
+      setSessionChecked(true);
       if (s?.user) fetchData(s.user.id);
     });
     return () => subscription.unsubscribe();
@@ -2184,6 +2190,17 @@ export default function App() {
           <h1 className="text-xl font-bold text-amber-400">AuraSocial Setup</h1>
           <p className="text-xs text-zinc-300">Please configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.</p>
         </div>
+      </div>
+    );
+  }
+
+  if (!sessionChecked) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#09090b] text-zinc-100 gap-4">
+        <div className="w-16 h-16 rounded-[22px] rounded-tr-[6px] bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300 flex items-center justify-center shadow-[0_0_32px_rgba(245,158,11,0.45)] animate-pulse">
+          <Sparkles className="w-8 h-8 text-zinc-950" />
+        </div>
+        <p className="text-sm font-bold tracking-wide text-amber-300">AuraSocial</p>
       </div>
     );
   }
