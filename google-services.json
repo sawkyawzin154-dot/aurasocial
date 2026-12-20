@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "649670803892",
+    "project_id": "aurasocial-38239",
+    "storage_bucket": "aurasocial-38239.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:649670803892:android:d6cbdb369d28d7b16b32e1",
+        "android_client_info": {
+          "package_name": "app.aurasocial.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAXN3EJ17ZpKDNUYaxTysuz3Hta6svNDtc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
