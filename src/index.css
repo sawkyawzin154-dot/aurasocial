@@ -60,3 +60,63 @@ button, a, input, textarea {
     inset 0 1.5px 2px rgba(255, 255, 255, 0.6),
     0 10px 28px rgba(245, 158, 11, 0.45);
 }
+
+/* Gear Clouds Animated Frame */
+@keyframes gear-cloud-swirl {
+  0% {
+    transform: rotate(0deg) scale(1);
+    filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.55));
+  }
+  25% {
+    transform: rotate(90deg) scale(1.045);
+    filter: drop-shadow(0 0 11px rgba(232, 121, 249, 0.85));
+  }
+  50% {
+    transform: rotate(180deg) scale(1);
+    filter: drop-shadow(0 0 7px rgba(168, 85, 247, 0.6));
+  }
+  75% {
+    transform: rotate(270deg) scale(1.05);
+    filter: drop-shadow(0 0 13px rgba(255, 255, 255, 0.8));
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+    filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.55));
+  }
+}
+
+@keyframes gear-bolt-flash {
+  0%, 100% { opacity: 0; stroke-dashoffset: 36; }
+  8% { opacity: 1; stroke-dashoffset: 0; }
+  14% { opacity: 0.25; stroke-dashoffset: 0; }
+  19% { opacity: 1; stroke-dashoffset: 0; }
+  28% { opacity: 0; stroke-dashoffset: -36; }
+}
+
+@keyframes gear-aura-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.95); }
+  50% { opacity: 0.78; transform: scale(1.08); }
+}
+
+.gear-clouds-anim {
+  animation: gear-cloud-swirl 16s linear infinite;
+  transform-origin: center center;
+  will-change: transform, filter;
+}
+
+.gear-aura-anim {
+  animation: gear-aura-pulse 2.6s ease-in-out infinite;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.gear-bolt {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: gear-bolt-flash 2.8s ease-out infinite;
+}
+
+.gear-bolt-1 { animation-delay: 0s; }
+.gear-bolt-2 { animation-delay: 0.75s; animation-duration: 2.3s; }
+.gear-bolt-3 { animation-delay: 1.45s; animation-duration: 3.1s; }
+.gear-bolt-4 { animation-delay: 2.1s; animation-duration: 2.5s; }

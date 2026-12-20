@@ -393,14 +393,20 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = fals
           <>
             <span
               aria-hidden="true"
-              className="gear-aura-anim pointer-events-none select-none absolute left-1/2 top-1/2 w-[138%] h-[138%] rounded-full z-0 bg-[radial-gradient(circle,rgba(216,180,254,0.48)_45%,rgba(168,85,247,0.22)_66%,transparent_76%)]"
-            />
-            <img
-              src={frameUrl}
-              alt=""
+              className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[138%] h-[138%] z-0 flex items-center justify-center"
+            >
+              <span className="gear-aura-anim block w-full h-full rounded-full bg-[radial-gradient(circle,rgba(216,180,254,0.48)_45%,rgba(168,85,247,0.22)_66%,transparent_76%)]" />
+            </span>
+            <span
               aria-hidden="true"
-              className="gear-clouds-anim pointer-events-none select-none absolute left-1/2 top-1/2 w-[142%] h-[142%] max-w-none object-contain z-10"
-            />
+              className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[142%] h-[142%] z-10 flex items-center justify-center"
+            >
+              <img
+                src={frameUrl}
+                alt=""
+                className="gear-clouds-anim w-full h-full max-w-none object-contain"
+              />
+            </span>
             <svg
               viewBox="0 0 120 120"
               aria-hidden="true"
