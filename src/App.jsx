@@ -1058,6 +1058,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!supabase || !session?.user?.id) return;
+    const saveToken = async (tok) => {
+      if (!tok || typeof tok !== 'string') return;
+      try {
+        await supabase.from('profiles').update({ fcm_token: tok }).eq('id', session.user.id);
+      } catch {}
+    };
+    try {
+      const existing = window.AuraNative?.getFcmToken?.();
+      if (existing) saveToken(existing);
+    } catch {}
+    const onTok = (e) => { if (e?.detail) saveToken(e.detail); };
+    window.addEventListener('aura-fcm-token', onTok);
+    return () => window.removeEventListener('aura-fcm-token', onTok);
+  }, [session?.user?.id]);
+
+  useEffect(() => {
     callStateRef.current = callState;
     const isConnected = callState?.status === 'connected';
     const peerName = callState?.peer?.display_name || callState?.peer?.username || 'AuraSocial Call';
