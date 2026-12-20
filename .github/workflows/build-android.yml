@@ -34,18 +34,16 @@ jobs:
           <html>
             <head>
               <meta charset="utf-8" />
-              <meta name="viewport" content="width=device-width,initial-scale=1" />
-              <meta http-equiv="refresh" content="0;url=https://aurasocial-two.vercel.app" />
+              <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+              <title>AuraSocial</title>
               <style>
-                body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#09090b;color:#fbbf24;font-family:sans-serif;gap:12px}
-                .spin{width:32px;height:32px;border:3px solid rgba(251,191,36,.25);border-top-color:#fbbf24;border-radius:50%;animation:s 0.8s linear infinite}
+                html,body{margin:0;height:100%;background:#09090b;color:#f59e0b;display:flex;align-items:center;justify-content:center;font-family:sans-serif}
+                .spin{width:36px;height:36px;border:3px solid rgba(245,158,11,.25);border-top-color:#f59e0b;border-radius:50%;animation:s .8s linear infinite;margin:0 auto 12px}
                 @keyframes s{to{transform:rotate(360deg)}}
               </style>
             </head>
             <body>
-              <div class="spin"></div>
-              <div style="font-size:13px;color:#e4e4e7">Loading AuraSocial...</div>
-              <script>window.location.replace("https://aurasocial-two.vercel.app");</script>
+              <div style="text-align:center"><div class="spin"></div><div>Loading AuraSocial...</div></div>
             </body>
           </html>
           HTMLEOF
@@ -56,16 +54,6 @@ jobs:
           rm -rf android
           npx cap add android
 
-      - name: Copy AuraSocial app icon
-        run: |
-          if [ -f "public/icon-512.png" ]; then
-            for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
-              mkdir -p "android/app/src/main/res/${dir}"
-              cp public/icon-512.png "android/app/src/main/res/${dir}/ic_launcher.png"
-              cp public/icon-512.png "android/app/src/main/res/${dir}/ic_launcher_round.png"
-            done
-          fi
-
       - name: Configure AndroidManifest.xml
         run: |
           python3 - << 'PYEOF'
@@ -75,7 +63,6 @@ jobs:
               xml = f.read()
 
           perms = [
-              '<uses-permission android:name="android.permission.INTERNET" />',
               '<uses-permission android:name="android.permission.CAMERA" />',
               '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
               '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
@@ -115,7 +102,12 @@ jobs:
           package app.aurasocial.mobile;
 
           import android.Manifest;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
           import android.app.PictureInPictureParams;
+          import android.content.Context;
+          import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.os.Build;
           import android.os.Bundle;
@@ -125,6 +117,7 @@ jobs:
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import androidx.core.app.ActivityCompat;
+          import androidx.core.app.NotificationCompat;
           import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
           import com.getcapacitor.BridgeWebChromeClient;
@@ -134,12 +127,23 @@ jobs:
           public class MainActivity extends BridgeActivity {
               private static final int REQ_MEDIA_PERMS = 1001;
               private static final String LIVE_URL = "https://aurasocial-two.vercel.app";
+              private static final String CALL_CHANNEL_ID = "aurasocial_ongoing_call";
+              private static final int CALL_NOTIF_ID = 4042;
+
               private volatile boolean callActive = false;
+              private volatile long callStartMs = 0L;
 
               public class AuraNativeBridge {
                   @JavascriptInterface
                   public void setCallActive(boolean active) {
-                      callActive = active;
+                      updateCallNotification(active, "AuraSocial Call", "Call in progress");
+                  }
+
+                  @JavascriptInterface
+                  public void setCallActiveWithInfo(boolean active, String peerName, String modeLabel) {
+                      String safeName = (peerName != null && !peerName.trim().isEmpty()) ? peerName.trim() : "AuraSocial Call";
+                      String safeMode = (modeLabel != null && !modeLabel.trim().isEmpty()) ? modeLabel.trim() : "Call in progress";
+                      updateCallNotification(active, safeName, safeMode);
                   }
 
                   @JavascriptInterface
@@ -151,14 +155,15 @@ jobs:
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  createCallNotificationChannel();
                   requestNativeMediaPermissions();
                   if (getBridge() != null && getBridge().getWebView() != null) {
                       WebView webView = getBridge().getWebView();
-                      WebSettings settings = webView.getSettings();
-                      settings.setJavaScriptEnabled(true);
-                      settings.setDomStorageEnabled(true);
-                      settings.setDatabaseEnabled(true);
-                      settings.setMediaPlaybackRequiresUserGesture(false);
+                      WebSettings ws = webView.getSettings();
+                      ws.setJavaScriptEnabled(true);
+                      ws.setDomStorageEnabled(true);
+                      ws.setDatabaseEnabled(true);
+                      ws.setMediaPlaybackRequiresUserGesture(false);
                       webView.addJavascriptInterface(new AuraNativeBridge(), "AuraNative");
                       webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
                           @Override
@@ -166,8 +171,76 @@ jobs:
                               runOnUiThread(() -> request.grant(request.getResources()));
                           }
                       });
-                      webView.loadUrl(LIVE_URL);
+                      String currentUrl = webView.getUrl();
+                      if (currentUrl == null || !currentUrl.startsWith("https://")) {
+                          webView.loadUrl(LIVE_URL);
+                      }
                   }
+              }
+
+              private void createCallNotificationChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel channel = new NotificationChannel(
+                          CALL_CHANNEL_ID,
+                          "Ongoing Calls",
+                          NotificationManager.IMPORTANCE_LOW
+                      );
+                      channel.setDescription("Shows active AuraSocial voice and video calls");
+                      channel.setShowBadge(false);
+                      NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm != null) {
+                          nm.createNotificationChannel(channel);
+                      }
+                  }
+              }
+
+              private void updateCallNotification(boolean active, String peerName, String modeLabel) {
+                  boolean wasActive = callActive;
+                  callActive = active;
+                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm == null) return;
+
+                  if (!active) {
+                      callStartMs = 0L;
+                      nm.cancel(CALL_NOTIF_ID);
+                      return;
+                  }
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          return;
+                      }
+                  }
+
+                  if (!wasActive || callStartMs == 0L) {
+                      callStartMs = System.currentTimeMillis();
+                  }
+
+                  Intent intent = new Intent(this, MainActivity.class);
+                  intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      piFlags |= PendingIntent.FLAG_IMMUTABLE;
+                  }
+                  PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, intent, piFlags);
+
+                  NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CALL_CHANNEL_ID)
+                      .setSmallIcon(android.R.drawable.stat_sys_phone_call)
+                      .setContentTitle(peerName)
+                      .setContentText("Tap to return to call")
+                      .setSubText(modeLabel)
+                      .setOngoing(true)
+                      .setOnlyAlertOnce(true)
+                      .setUsesChronometer(true)
+                      .setWhen(callStartMs)
+                      .setShowWhen(true)
+                      .setCategory(NotificationCompat.CATEGORY_CALL)
+                      .setPriority(NotificationCompat.PRIORITY_LOW)
+                      .setColor(0xFFF59E0B)
+                      .setColorized(true)
+                      .setContentIntent(pendingIntent);
+
+                  nm.notify(CALL_NOTIF_ID, builder.build());
               }
 
               private void requestNativeMediaPermissions() {
@@ -206,6 +279,15 @@ jobs:
                   if (callActive) {
                       tryEnterPiP();
                   }
+              }
+
+              @Override
+              protected void onDestroy() {
+                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm != null) {
+                      nm.cancel(CALL_NOTIF_ID);
+                  }
+                  super.onDestroy();
               }
           }
           JAVAEOF
