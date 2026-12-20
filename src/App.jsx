@@ -381,20 +381,67 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = fals
         <img
           src={profile.avatar_url}
           alt={profile.display_name || ''}
-          className={`${size} rounded-full object-cover`}
+          className={`relative z-[1] ${size} rounded-full object-cover`}
         />
       ) : (
-        <div className={`${size} rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 text-white ${textSize} font-bold flex items-center justify-center`}>
+        <div className={`relative z-[1] ${size} rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 text-white ${textSize} font-bold flex items-center justify-center`}>
           {(profile?.display_name || 'A')[0].toUpperCase()}
         </div>
       )}
       {frameUrl && (
-        <img
-          src={frameUrl}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[142%] h-[142%] max-w-none object-contain z-10 drop-shadow-[0_0_6px_rgba(192,132,252,0.55)]"
-        />
+        frameUrl.includes('gear-clouds') ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="gear-aura-anim pointer-events-none select-none absolute left-1/2 top-1/2 w-[138%] h-[138%] rounded-full z-0 bg-[radial-gradient(circle,rgba(216,180,254,0.48)_45%,rgba(168,85,247,0.22)_66%,transparent_76%)]"
+            />
+            <img
+              src={frameUrl}
+              alt=""
+              aria-hidden="true"
+              className="gear-clouds-anim pointer-events-none select-none absolute left-1/2 top-1/2 w-[142%] h-[142%] max-w-none object-contain z-10"
+            />
+            <svg
+              viewBox="0 0 120 120"
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[156%] h-[156%] max-w-none z-10 overflow-visible"
+            >
+              <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path
+                  d="M78 12 L88 22 L81 26 L92 38"
+                  stroke="#f5f3ff"
+                  strokeWidth="2.4"
+                  className="gear-bolt gear-bolt-1 drop-shadow-[0_0_5px_#d8b4fe]"
+                />
+                <path
+                  d="M42 108 L34 97 L41 93 L30 82"
+                  stroke="#e9d5ff"
+                  strokeWidth="2.4"
+                  className="gear-bolt gear-bolt-2 drop-shadow-[0_0_6px_#a855f7]"
+                />
+                <path
+                  d="M14 48 L24 40 L20 34 L34 26"
+                  stroke="#ffffff"
+                  strokeWidth="2.1"
+                  className="gear-bolt gear-bolt-3 drop-shadow-[0_0_5px_#c084fc]"
+                />
+                <path
+                  d="M107 68 L97 76 L101 82 L88 92"
+                  stroke="#f3e8ff"
+                  strokeWidth="2.2"
+                  className="gear-bolt gear-bolt-4 drop-shadow-[0_0_6px_#e879f9]"
+                />
+              </g>
+            </svg>
+          </>
+        ) : (
+          <img
+            src={frameUrl}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[142%] h-[142%] max-w-none object-contain z-10 drop-shadow-[0_0_6px_rgba(192,132,252,0.55)]"
+          />
+        )
       )}
       {online && (
         <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#09090b] z-20" />
