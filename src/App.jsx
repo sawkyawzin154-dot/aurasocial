@@ -1059,8 +1059,15 @@ export default function App() {
 
   useEffect(() => {
     callStateRef.current = callState;
+    const isConnected = callState?.status === 'connected';
+    const peerName = callState?.peer?.display_name || callState?.peer?.username || 'AuraSocial Call';
+    const modeLabel = callState?.mode === 'video' ? 'Video Call' : 'Voice Call';
     try {
-      window.AuraNative?.setCallActive?.(callState?.status === 'connected');
+      if (window.AuraNative?.setCallActiveWithInfo) {
+        window.AuraNative.setCallActiveWithInfo(isConnected, peerName, modeLabel);
+      } else {
+        window.AuraNative?.setCallActive?.(isConnected);
+      }
     } catch {}
   }, [callState]);
 
