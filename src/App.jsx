@@ -497,14 +497,18 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = fals
         ) : frameUrl.startsWith('css:') ? (
           <span
             aria-hidden="true"
-            className={`pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[114%] h-[114%] rounded-full z-0 p-[3px] ${
-              frameUrl === 'css:fire-aura'
-                ? 'aura-frame-fire'
-                : frameUrl === 'css:neon-cyber'
-                ? 'aura-frame-neon'
-                : 'aura-frame-sakura'
-            }`}
-          />
+            className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[114%] h-[114%] z-0 flex items-center justify-center"
+          >
+            <span
+              className={`block w-full h-full rounded-full ${
+                frameUrl === 'css:fire-aura'
+                  ? 'aura-frame-fire'
+                  : frameUrl === 'css:neon-cyber'
+                  ? 'aura-frame-neon'
+                  : 'aura-frame-sakura'
+              }`}
+            />
+          </span>
         ) : (
           <img
             src={frameUrl}
