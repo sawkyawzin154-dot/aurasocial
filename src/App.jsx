@@ -3489,7 +3489,7 @@ export default function App() {
                   </button>
                 </div>
                 {/* 24h Mood Notes Row */}
-                <div className="flex items-start gap-4 overflow-x-auto no-scrollbar pt-4 pb-2 px-2">
+                <div className="flex items-start gap-5 overflow-x-auto no-scrollbar pt-4 pb-3 pl-4 pr-3">
                   <button
                     onClick={() => {
                       if (myNote) {
@@ -3498,7 +3498,7 @@ export default function App() {
                       }
                       setNoteModalOpen(true);
                     }}
-                    className="flex flex-col items-center gap-1.5 shrink-0 relative pt-6"
+                    className="flex flex-col items-center gap-2.5 shrink-0 relative pt-8"
                   >
                     <span className="absolute top-0 z-20 px-2.5 py-0.5 rounded-2xl bg-zinc-800/95 border border-amber-400/30 text-[10px] text-amber-200 max-w-[84px] truncate shadow-md">
                       {myNote ? `${myNote.media_url.slice(7)} ${myNote.caption}` : t.yourNote}
@@ -3518,7 +3518,7 @@ export default function App() {
                           const cr = creators.find((c) => c.id === n.user_id) || n.profiles;
                           if (cr) setActiveChatUser(cr);
                         }}
-                        className="flex flex-col items-center gap-1.5 shrink-0 relative pt-6"
+                        className="flex flex-col items-center gap-2.5 shrink-0 relative pt-8"
                       >
                         <span className="absolute top-0 z-20 px-2.5 py-0.5 rounded-2xl bg-white/15 backdrop-blur-md border border-white/15 text-[10px] text-white max-w-[86px] truncate shadow-md">
                           {n.media_url.slice(7)} {n.caption}
