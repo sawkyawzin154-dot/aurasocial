@@ -143,19 +143,19 @@ button, a, input, textarea {
 .aura-frame-fire {
   background: conic-gradient(from 0deg, #ff4500, #f59e0b, #fde047, #ea580c, #dc2626, #ff4500);
   animation: aura-ring-spin 3.2s linear infinite;
-  box-shadow: 0 0 14px rgba(249, 115, 22, 0.72), 0 0 26px rgba(234, 88, 12, 0.35);
+  box-shadow: 0 0 7px rgba(249, 115, 22, 0.65), 0 0 12px rgba(234, 88, 12, 0.25);
 }
 
 .aura-frame-neon {
   background: conic-gradient(from 0deg, #06b6d4, #6366f1, #d946ef, #22d3ee, #06b6d4);
   animation: aura-ring-spin 3.8s linear infinite;
-  box-shadow: 0 0 14px rgba(34, 211, 238, 0.7), 0 0 26px rgba(217, 70, 239, 0.4);
+  box-shadow: 0 0 7px rgba(34, 211, 238, 0.65), 0 0 12px rgba(217, 70, 239, 0.28);
 }
 
 .aura-frame-sakura {
   background: conic-gradient(from 0deg, #fbcfe8, #f472b6, #fda4af, #fce7f3, #ec4899, #fbcfe8);
   animation: aura-ring-spin 7s linear infinite;
-  box-shadow: 0 0 14px rgba(244, 114, 182, 0.65), 0 0 24px rgba(251, 207, 232, 0.4);
+  box-shadow: 0 0 7px rgba(244, 114, 182, 0.6), 0 0 12px rgba(251, 207, 232, 0.28);
 }
 
 .aura-heart-pop {

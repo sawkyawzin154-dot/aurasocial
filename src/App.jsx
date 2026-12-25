@@ -497,7 +497,7 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = fals
         ) : frameUrl.startsWith('css:') ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[114%] h-[114%] z-0 flex items-center justify-center"
+            className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[111%] h-[111%] z-0 flex items-center justify-center"
           >
             <span
               className={`block w-full h-full rounded-full ${
@@ -3489,7 +3489,7 @@ export default function App() {
                   </button>
                 </div>
                 {/* 24h Mood Notes Row */}
-                <div className="flex items-start gap-4 overflow-x-auto no-scrollbar pt-3 pb-1">
+                <div className="flex items-start gap-4 overflow-x-auto no-scrollbar pt-4 pb-2 px-2">
                   <button
                     onClick={() => {
                       if (myNote) {
@@ -3498,16 +3498,16 @@ export default function App() {
                       }
                       setNoteModalOpen(true);
                     }}
-                    className="flex flex-col items-center gap-1 shrink-0 relative pt-4"
+                    className="flex flex-col items-center gap-1.5 shrink-0 relative pt-6"
                   >
-                    <span className="absolute top-0 px-2.5 py-0.5 rounded-2xl bg-zinc-800 border border-amber-400/30 text-[10px] text-amber-200 max-w-[82px] truncate shadow-md">
+                    <span className="absolute top-0 z-20 px-2.5 py-0.5 rounded-2xl bg-zinc-800/95 border border-amber-400/30 text-[10px] text-amber-200 max-w-[84px] truncate shadow-md">
                       {myNote ? `${myNote.media_url.slice(7)} ${myNote.caption}` : t.yourNote}
                     </span>
                     <div className="relative">
-                      <Avatar profile={profile} size="w-12 h-12 ring-2 ring-amber-400/40" />
-                      <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-amber-400 text-zinc-950 flex items-center justify-center text-[10px] font-bold">+</span>
+                      <Avatar profile={profile} size="w-12 h-12 ring-2 ring-[#09090b]" />
+                      <span className="absolute -bottom-0.5 -right-0.5 z-20 w-4 h-4 rounded-full bg-amber-400 text-zinc-950 ring-2 ring-[#09090b] flex items-center justify-center text-[10px] font-bold">+</span>
                     </div>
-                    <span className="text-[11px] text-zinc-400 max-w-[60px] truncate">{t.yourNote}</span>
+                    <span className="text-[11px] text-zinc-400 max-w-[64px] truncate">{t.yourNote}</span>
                   </button>
                   {noteStories
                     .filter((n) => n.user_id !== session.user.id)
@@ -3518,9 +3518,9 @@ export default function App() {
                           const cr = creators.find((c) => c.id === n.user_id) || n.profiles;
                           if (cr) setActiveChatUser(cr);
                         }}
-                        className="flex flex-col items-center gap-1 shrink-0 relative pt-4"
+                        className="flex flex-col items-center gap-1.5 shrink-0 relative pt-6"
                       >
-                        <span className="absolute top-0 px-2.5 py-0.5 rounded-2xl bg-white/15 backdrop-blur-md border border-white/15 text-[10px] text-white max-w-[86px] truncate shadow-md">
+                        <span className="absolute top-0 z-20 px-2.5 py-0.5 rounded-2xl bg-white/15 backdrop-blur-md border border-white/15 text-[10px] text-white max-w-[86px] truncate shadow-md">
                           {n.media_url.slice(7)} {n.caption}
                         </span>
                         <Avatar profile={n.profiles} size="w-12 h-12 ring-2 ring-white/20" online={onlineIds.has(n.user_id)} />
