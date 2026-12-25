@@ -565,8 +565,11 @@ function ProfileMusicCard({ music }) {
           onPause={() => setPlaying(false)}
         />
       )}
-      <div className={`w-9 h-9 rounded-full shrink-0 bg-gradient-to-tr from-zinc-950 via-zinc-800 to-amber-500/40 border border-white/20 flex items-center justify-center ${playing ? 'aura-vinyl-spin' : ''}`}>
-        <div className="w-3 h-3 rounded-full bg-amber-400 border border-zinc-950" />
+      <div className={`w-9 h-9 rounded-full shrink-0 relative overflow-hidden bg-gradient-to-tr from-zinc-950 via-zinc-800 to-amber-500/40 border border-white/20 flex items-center justify-center ${playing ? 'aura-vinyl-spin' : ''}`}>
+        {music.cover ? (
+          <img src={music.cover} alt="" className="w-full h-full object-cover" />
+        ) : null}
+        <div className="absolute w-2.5 h-2.5 rounded-full bg-amber-400 border border-zinc-950" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-bold text-white truncate">{music.title || 'Favorite Track'}</p>
@@ -756,6 +759,36 @@ export default function App() {
   const [editMusicTitle, setEditMusicTitle] = useState('');
   const [editMusicArtist, setEditMusicArtist] = useState('');
   const [editMusicUrl, setEditMusicUrl] = useState('');
+  const [editMusicCover, setEditMusicCover] = useState('');
+  const [songQuery, setSongQuery] = useState('');
+  const [songResults, setSongResults] = useState([]);
+  const [searchingSongs, setSearchingSongs] = useState(false);
+
+  const searchSongs = async (q) => {
+    const term = (q ?? songQuery).trim();
+    if (!term) return;
+    setSearchingSongs(true);
+    setSongResults([]);
+    try {
+      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=6`);
+      const data = await res.json();
+      const items = (data?.results || [])
+        .filter((r) => r.trackName && r.previewUrl)
+        .map((r) => ({
+          id: r.trackId,
+          title: r.trackName,
+          artist: r.artistName || '',
+          cover: (r.artworkUrl100 || '').replace('100x100bb', '200x200bb'),
+          url: r.previewUrl,
+        }));
+      setSongResults(items);
+      if (items.length === 0) notify('သီချင်း ရှာမတွေ့ပါ');
+    } catch {
+      notify('သီချင်းရှာရာတွင် error ဖြစ်နေပါသည်');
+    } finally {
+      setSearchingSongs(false);
+    }
+  };
   const swipeStartRef = useRef({ x: 0, y: 0, id: null });
   const [avatarFile, setAvatarFile] = useState(null);
   const [coverFile, setCoverFile] = useState(null);
@@ -2133,6 +2166,7 @@ export default function App() {
         title: editMusicTitle.trim(),
         artist: editMusicArtist.trim(),
         url: editMusicUrl.trim(),
+        cover: editMusicCover || '',
       };
       const hasMusic = Boolean(musicObj.title || musicObj.url);
       const { error } = await supabase.from('profiles').upsert({
@@ -2155,6 +2189,7 @@ export default function App() {
           title: editMusicTitle.trim(),
           artist: editMusicArtist.trim(),
           url: editMusicUrl.trim(),
+          cover: editMusicCover || '',
         };
         if (musicObj.title || musicObj.url) {
           localStorage.setItem(`aura_music_${session.user.id}`, JSON.stringify(musicObj));
@@ -3559,6 +3594,9 @@ export default function App() {
                     setEditMusicTitle(curM.title || '');
                     setEditMusicArtist(curM.artist || '');
                     setEditMusicUrl(curM.url || '');
+                    setEditMusicCover(curM.cover || '');
+                    setSongQuery('');
+                    setSongResults([]);
                     setEditOpen(true);
                   }}
                   className="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px]"
@@ -4766,31 +4804,91 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="pt-1 border-t border-white/10 space-y-2">
+              <div className="pt-2 border-t border-white/10 space-y-2">
                 <label className="text-[11px] text-zinc-400 px-1 flex items-center gap-1.5">
                   <Music className="w-3 h-3 text-amber-400" />
-                  <span>Profile Music Card</span>
+                  <span>Profile Music</span>
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+
+                <div className="flex items-center gap-1.5">
                   <input
-                    value={editMusicTitle}
-                    onChange={(e) => setEditMusicTitle(e.target.value)}
-                    placeholder="Song title"
-                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs focus:outline-none focus:border-amber-400/60"
+                    value={songQuery}
+                    onChange={(e) => setSongQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        searchSongs();
+                      }
+                    }}
+                    placeholder="သီချင်းအမည် ရိုက်ရှာပါ..."
+                    className="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs focus:outline-none focus:border-amber-400/60"
                   />
-                  <input
-                    value={editMusicArtist}
-                    onChange={(e) => setEditMusicArtist(e.target.value)}
-                    placeholder="Artist"
-                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs focus:outline-none focus:border-amber-400/60"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => searchSongs()}
+                    disabled={searchingSongs || !songQuery.trim()}
+                    className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs shrink-0 disabled:opacity-40 flex items-center gap-1 transition"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>{searchingSongs ? '...' : 'ရှာမည်'}</span>
+                  </button>
                 </div>
-                <input
-                  value={editMusicUrl}
-                  onChange={(e) => setEditMusicUrl(e.target.value)}
-                  placeholder="Audio URL (.mp3) or YouTube link"
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs focus:outline-none focus:border-amber-400/60"
-                />
+
+                {songResults.length > 0 && (
+                  <div className="max-h-44 overflow-y-auto no-scrollbar rounded-2xl bg-black/50 border border-white/10 divide-y divide-white/5">
+                    {songResults.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          vibrateTap(10);
+                          setEditMusicTitle(s.title);
+                          setEditMusicArtist(s.artist);
+                          setEditMusicUrl(s.url);
+                          setEditMusicCover(s.cover);
+                          setSongResults([]);
+                        }}
+                        className="w-full px-2.5 py-2 flex items-center gap-2.5 text-left hover:bg-white/10 transition"
+                      >
+                        <img src={s.cover} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0 bg-zinc-900" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-white truncate">{s.title}</p>
+                          <p className="text-[10px] text-zinc-400 truncate">{s.artist}</p>
+                        </div>
+                        <span className="text-[10px] font-bold text-amber-400 shrink-0">ရွေးမည်</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {(editMusicTitle || editMusicUrl) && (
+                  <div className="px-2.5 py-2 rounded-2xl bg-amber-400/10 border border-amber-400/30 flex items-center gap-2.5">
+                    {editMusicCover ? (
+                      <img src={editMusicCover} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-amber-400/20 flex items-center justify-center shrink-0">
+                        <Music className="w-4 h-4 text-amber-300" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-amber-100 truncate">{editMusicTitle || 'Selected Song'}</p>
+                      <p className="text-[10px] text-amber-200/70 truncate">{editMusicArtist || ''}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditMusicTitle('');
+                        setEditMusicArtist('');
+                        setEditMusicUrl('');
+                        setEditMusicCover('');
+                      }}
+                      className="p-1.5 rounded-full hover:bg-white/10 text-zinc-300 shrink-0"
+                      title="Remove song"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
