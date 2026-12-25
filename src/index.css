@@ -120,3 +120,55 @@ button, a, input, textarea {
 .gear-bolt-2 { animation-delay: 0.75s; animation-duration: 2.3s; }
 .gear-bolt-3 { animation-delay: 1.45s; animation-duration: 3.1s; }
 .gear-bolt-4 { animation-delay: 2.1s; animation-duration: 2.5s; }
+
+
+/* Aura Upgrades: Frames, Music & Micro-interactions */
+@keyframes aura-ring-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes aura-heart-pop {
+  0% { transform: scale(0.3); opacity: 0; }
+  35% { transform: scale(1.22); opacity: 1; }
+  65% { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+
+@keyframes aura-eq-bounce {
+  0%, 100% { height: 22%; }
+  50% { height: 95%; }
+}
+
+.aura-frame-fire {
+  background: conic-gradient(from 0deg, #ff4500, #f59e0b, #fde047, #ea580c, #dc2626, #ff4500);
+  animation: aura-ring-spin 3.2s linear infinite;
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.72), 0 0 26px rgba(234, 88, 12, 0.35);
+}
+
+.aura-frame-neon {
+  background: conic-gradient(from 0deg, #06b6d4, #6366f1, #d946ef, #22d3ee, #06b6d4);
+  animation: aura-ring-spin 3.8s linear infinite;
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.7), 0 0 26px rgba(217, 70, 239, 0.4);
+}
+
+.aura-frame-sakura {
+  background: conic-gradient(from 0deg, #fbcfe8, #f472b6, #fda4af, #fce7f3, #ec4899, #fbcfe8);
+  animation: aura-ring-spin 7s linear infinite;
+  box-shadow: 0 0 14px rgba(244, 114, 182, 0.65), 0 0 24px rgba(251, 207, 232, 0.4);
+}
+
+.aura-heart-pop {
+  animation: aura-heart-pop 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aura-vinyl-spin {
+  animation: aura-ring-spin 6s linear infinite;
+}
+
+.aura-eq-bar {
+  animation: aura-eq-bounce 0.8s ease-in-out infinite;
+}
+.aura-eq-bar:nth-child(2) { animation-delay: 0.2s; animation-duration: 0.65s; }
+.aura-eq-bar:nth-child(3) { animation-delay: 0.4s; animation-duration: 0.9s; }
+.aura-eq-bar:nth-child(4) { animation-delay: 0.1s; animation-duration: 0.75s; }

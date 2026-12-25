@@ -13,7 +13,43 @@ const DARK_VIDEO_POSTER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 const isProfileVerified = (prof) =>
   Boolean(prof?.verified || prof?.username?.toLowerCase() === 'sawkyawzin154_e485');
 
+const vibrateTap = (ms = 12) => {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms);
+  } catch {}
+};
+
+const FRAME_OPTIONS = [
+  { id: 'none', label: 'None', icon: '○' },
+  { id: 'gear-clouds', label: 'Gear Clouds', icon: '⚡', exclusive: true },
+  { id: 'fire-aura', label: 'Fire Aura', icon: '🔥' },
+  { id: 'neon-cyber', label: 'Neon Cyber', icon: '💠' },
+  { id: 'sakura', label: 'Sakura', icon: '🌸' },
+];
+
+const getSavedFrame = (userId) => {
+  try {
+    return userId ? localStorage.getItem(`aura_frame_${userId}`) : null;
+  } catch {
+    return null;
+  }
+};
+
+const getSavedMusic = (userId) => {
+  try {
+    if (!userId) return null;
+    const raw = localStorage.getItem(`aura_music_${userId}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 const getProfileFrame = (prof) => {
+  const local = getSavedFrame(prof?.id);
+  if (local === 'none') return null;
+  if (local === 'gear-clouds') return '/frames/gear-clouds.png';
+  if (local && ['fire-aura', 'neon-cyber', 'sakura'].includes(local)) return `css:${local}`;
   if (prof?.avatar_frame) return prof.avatar_frame;
   if (prof?.username?.toLowerCase() === 'sawkyawzin154_e485') return '/frames/gear-clouds.png';
   return null;
@@ -440,6 +476,17 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = fals
               </g>
             </svg>
           </>
+        ) : frameUrl.startsWith('css:') ? (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[114%] h-[114%] rounded-full z-0 p-[3px] ${
+              frameUrl === 'css:fire-aura'
+                ? 'aura-frame-fire'
+                : frameUrl === 'css:neon-cyber'
+                ? 'aura-frame-neon'
+                : 'aura-frame-sakura'
+            }`}
+          />
         ) : (
           <img
             src={frameUrl}
@@ -456,6 +503,77 @@ function Avatar({ profile, size = 'w-9 h-9', textSize = 'text-xs', online = fals
   );
 }
 
+
+function ProfileMusicCard({ music }) {
+  const audioRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+
+  if (!music || (!music.title && !music.url)) return null;
+  const isDirectAudio = /\.(mp3|m4a|wav|ogg|aac|flac)(\?|$)/i.test(music.url || '');
+
+  const togglePlay = async () => {
+    vibrateTap(10);
+    if (!isDirectAudio) {
+      if (music.url) window.open(music.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const el = audioRef.current;
+    if (!el) return;
+    if (playing) {
+      el.pause();
+      setPlaying(false);
+    } else {
+      try {
+        await el.play();
+        setPlaying(true);
+      } catch {
+        setPlaying(false);
+      }
+    }
+  };
+
+  return (
+    <div className="mt-3 mx-auto max-w-[300px] px-3 py-2 rounded-2xl liquid-glass flex items-center gap-2.5 text-left">
+      {isDirectAudio && (
+        <audio
+          ref={audioRef}
+          src={music.url}
+          preload="none"
+          onEnded={() => setPlaying(false)}
+          onPause={() => setPlaying(false)}
+        />
+      )}
+      <div className={`w-9 h-9 rounded-full shrink-0 bg-gradient-to-tr from-zinc-950 via-zinc-800 to-amber-500/40 border border-white/20 flex items-center justify-center ${playing ? 'aura-vinyl-spin' : ''}`}>
+        <div className="w-3 h-3 rounded-full bg-amber-400 border border-zinc-950" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-bold text-white truncate">{music.title || 'Favorite Track'}</p>
+        <p className="text-[10px] text-zinc-400 truncate flex items-center gap-1.5">
+          <Music className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+          <span className="truncate">{music.artist || 'Profile Music'}</span>
+        </p>
+      </div>
+      {playing && (
+        <div className="flex items-end gap-[2px] h-4 shrink-0 mr-0.5">
+          <span className="w-[2.5px] bg-amber-400 rounded-full aura-eq-bar" />
+          <span className="w-[2.5px] bg-amber-300 rounded-full aura-eq-bar" />
+          <span className="w-[2.5px] bg-orange-400 rounded-full aura-eq-bar" />
+          <span className="w-[2.5px] bg-amber-400 rounded-full aura-eq-bar" />
+        </div>
+      )}
+      {music.url && (
+        <button
+          type="button"
+          onClick={togglePlay}
+          className="w-7 h-7 rounded-full bg-amber-400/90 hover:bg-amber-300 text-zinc-950 flex items-center justify-center shrink-0 transition"
+          title={isDirectAudio ? (playing ? 'Pause' : 'Play') : 'Open Song'}
+        >
+          {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+        </button>
+      )}
+    </div>
+  );
+}
 
 const WAVE_BARS = [35, 65, 45, 85, 55, 95, 70, 40, 80, 60, 90, 50, 75, 45, 60, 35, 70, 50];
 
@@ -612,6 +730,11 @@ export default function App() {
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editBio, setEditBio] = useState('');
+  const [editFrame, setEditFrame] = useState('none');
+  const [editMusicTitle, setEditMusicTitle] = useState('');
+  const [editMusicArtist, setEditMusicArtist] = useState('');
+  const [editMusicUrl, setEditMusicUrl] = useState('');
+  const swipeStartRef = useRef({ x: 0, y: 0, id: null });
   const [avatarFile, setAvatarFile] = useState(null);
   const [coverFile, setCoverFile] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -1996,6 +2119,19 @@ export default function App() {
       setAvatarFile(null);
       setCoverFile(null);
       setEditOpen(false);
+      try {
+        if (editFrame) localStorage.setItem(`aura_frame_${session.user.id}`, editFrame);
+        const musicObj = {
+          title: editMusicTitle.trim(),
+          artist: editMusicArtist.trim(),
+          url: editMusicUrl.trim(),
+        };
+        if (musicObj.title || musicObj.url) {
+          localStorage.setItem(`aura_music_${session.user.id}`, JSON.stringify(musicObj));
+        } else {
+          localStorage.removeItem(`aura_music_${session.user.id}`);
+        }
+      } catch {}
       notify('Profile updated ✨');
       fetchData(session.user.id);
     } catch (err) {
@@ -2006,6 +2142,7 @@ export default function App() {
   };
 
   const toggleLike = async (post) => {
+    vibrateTap(12);
     if (!supabase || !session?.user) return;
     if (post.likedByMe) {
       await supabase.from('likes').delete().match({ user_id: session.user.id, post_id: post.id });
@@ -2016,6 +2153,7 @@ export default function App() {
   };
 
   const toggleBookmark = async (post) => {
+    vibrateTap(10);
     if (!supabase || !session?.user) return;
     if (post.savedByMe) {
       await supabase.from('bookmarks').delete().match({ user_id: session.user.id, post_id: post.id });
@@ -2031,6 +2169,7 @@ export default function App() {
     const now = Date.now();
     if (lastTapRef.current.id === post.id && now - lastTapRef.current.time < 320) {
       lastTapRef.current = { id: null, time: 0 };
+      vibrateTap(18);
       setHeartBurstId(post.id);
       setTimeout(() => setHeartBurstId((id) => (id === post.id ? null : id)), 750);
       if (!post.likedByMe) toggleLike(post);
@@ -2944,7 +3083,26 @@ export default function App() {
                       const cleanBody = replyMatch ? replyMatch[2] : m.body;
                       const reaction = msgReactions[m.id];
                       return (
-                        <div key={m.id} className="space-y-1">
+                        <div
+                          key={m.id}
+                          className="space-y-1"
+                          onTouchStart={(e) => {
+                            const t0 = e.touches?.[0];
+                            if (t0) swipeStartRef.current = { x: t0.clientX, y: t0.clientY, id: m.id };
+                          }}
+                          onTouchEnd={(e) => {
+                            const t1 = e.changedTouches?.[0];
+                            const s = swipeStartRef.current;
+                            if (!t1 || s.id !== m.id) return;
+                            const dx = t1.clientX - s.x;
+                            const dy = Math.abs(t1.clientY - s.y);
+                            if (dy < 36 && ((mine && dx < -52) || (!mine && dx > 52))) {
+                              vibrateTap(16);
+                              setReplyTo(m);
+                            }
+                            swipeStartRef.current = { x: 0, y: 0, id: null };
+                          }}
+                        >
                           <div className={`flex items-center gap-1 ${mine ? 'justify-end' : 'justify-start'}`}>
                             {mine && (
                               <button
@@ -3365,6 +3523,12 @@ export default function App() {
                   onClick={() => {
                     setEditName(profile?.display_name || '');
                     setEditBio(profile?.bio || '');
+                    const curF = getSavedFrame(session?.user?.id);
+                    setEditFrame(curF || (profile?.username?.toLowerCase() === 'sawkyawzin154_e485' ? 'gear-clouds' : 'none'));
+                    const curM = getSavedMusic(session?.user?.id) || {};
+                    setEditMusicTitle(curM.title || '');
+                    setEditMusicArtist(curM.artist || '');
+                    setEditMusicUrl(curM.url || '');
                     setEditOpen(true);
                   }}
                   className="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px]"
@@ -3373,6 +3537,7 @@ export default function App() {
                 </button>
               </div>
               <p className="text-xs text-zinc-400 mt-1">{profile?.bio || t.noBio}</p>
+              <ProfileMusicCard music={getSavedMusic(session?.user?.id)} />
 
               <div className="mt-5 grid grid-cols-3 divide-x divide-white/15 rounded-3xl liquid-glass py-3.5 text-center">
                 <div>
@@ -3528,6 +3693,7 @@ export default function App() {
               <h2 className="mt-2.5 text-lg font-bold flex items-center justify-center gap-1.5"><span>{viewingUser.display_name}</span><VerifiedBadge profile={viewingUser} className="w-4 h-4" /></h2>
               <p className="text-xs text-zinc-400">@{viewingUser.username}</p>
               <p className="text-xs text-zinc-300 mt-1.5">{viewingUser.bio || t.noBio}</p>
+              <ProfileMusicCard music={getSavedMusic(viewingUser?.id)} />
               <div className="mt-4 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-white/[0.04] border border-white/10 py-3 text-center backdrop-blur-md">
                 <div>
                   <p className="text-sm font-bold text-white">{viewingStats.followers}</p>
@@ -4474,7 +4640,7 @@ export default function App() {
       {/* Edit Profile Modal - Luxury iOS Glass */}
       {editOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
-          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[390px] rounded-[32px] border border-white/30 p-5 space-y-5">
+          <div style={LIQUID_GLASS_STYLE} className="w-full max-w-[390px] max-h-[88vh] overflow-y-auto no-scrollbar rounded-[32px] border border-white/30 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <button onClick={() => { setEditOpen(false); setAvatarFile(null); setCoverFile(null); }} className="text-xs text-zinc-400 hover:text-white">{t.cancel}</button>
               <h3 className="text-sm font-bold">{t.editProfile}</h3>
@@ -4546,6 +4712,54 @@ export default function App() {
                   onChange={(e) => setEditBio(e.target.value)}
                   placeholder="Bio..."
                   className="mt-1 w-full px-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-sm focus:outline-none focus:border-amber-400/60"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] text-zinc-400 px-1">Profile Frame</label>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {FRAME_OPTIONS.filter((f) => !f.exclusive || profile?.username?.toLowerCase() === 'sawkyawzin154_e485').map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => { vibrateTap(10); setEditFrame(f.id); }}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-semibold border transition flex items-center gap-1 ${
+                        editFrame === f.id
+                          ? 'bg-amber-400/25 border-amber-400 text-amber-200'
+                          : 'bg-white/[0.05] border-white/10 text-zinc-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <span>{f.icon}</span>
+                      <span>{f.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-1 border-t border-white/10 space-y-2">
+                <label className="text-[11px] text-zinc-400 px-1 flex items-center gap-1.5">
+                  <Music className="w-3 h-3 text-amber-400" />
+                  <span>Profile Music Card</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    value={editMusicTitle}
+                    onChange={(e) => setEditMusicTitle(e.target.value)}
+                    placeholder="Song title"
+                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs focus:outline-none focus:border-amber-400/60"
+                  />
+                  <input
+                    value={editMusicArtist}
+                    onChange={(e) => setEditMusicArtist(e.target.value)}
+                    placeholder="Artist"
+                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs focus:outline-none focus:border-amber-400/60"
+                  />
+                </div>
+                <input
+                  value={editMusicUrl}
+                  onChange={(e) => setEditMusicUrl(e.target.value)}
+                  placeholder="Audio URL (.mp3) or YouTube link"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs focus:outline-none focus:border-amber-400/60"
                 />
               </div>
             </div>
