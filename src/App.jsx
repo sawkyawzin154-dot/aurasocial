@@ -45,12 +45,30 @@ const getSavedMusic = (userId) => {
   }
 };
 
+const normalizeFrame = (val) => {
+  if (!val) return undefined;
+  if (val === 'none') return null;
+  if (val === 'gear-clouds') return '/frames/gear-clouds.png';
+  if (['fire-aura', 'neon-cyber', 'sakura'].includes(val)) return `css:${val}`;
+  return val;
+};
+
+const getProfileMusic = (prof) => {
+  if (prof?.profile_music) {
+    try {
+      return typeof prof.profile_music === 'string'
+        ? JSON.parse(prof.profile_music)
+        : prof.profile_music;
+    } catch {}
+  }
+  return getSavedMusic(prof?.id);
+};
+
 const getProfileFrame = (prof) => {
-  const local = getSavedFrame(prof?.id);
-  if (local === 'none') return null;
-  if (local === 'gear-clouds') return '/frames/gear-clouds.png';
-  if (local && ['fire-aura', 'neon-cyber', 'sakura'].includes(local)) return `css:${local}`;
-  if (prof?.avatar_frame) return prof.avatar_frame;
+  const dbVal = normalizeFrame(prof?.avatar_frame);
+  if (dbVal !== undefined) return dbVal;
+  const localVal = normalizeFrame(getSavedFrame(prof?.id));
+  if (localVal !== undefined) return localVal;
   if (prof?.username?.toLowerCase() === 'sawkyawzin154_e485') return '/frames/gear-clouds.png';
   return null;
 };
@@ -2107,6 +2125,12 @@ export default function App() {
       if (coverFile) coverUrl = await uploadMedia(coverFile, 'cover');
 
       const uname = profile?.username || (session.user.email?.split('@')[0] + '_' + session.user.id.slice(0, 4));
+      const musicObj = {
+        title: editMusicTitle.trim(),
+        artist: editMusicArtist.trim(),
+        url: editMusicUrl.trim(),
+      };
+      const hasMusic = Boolean(musicObj.title || musicObj.url);
       const { error } = await supabase.from('profiles').upsert({
         id: session.user.id,
         username: uname,
@@ -2114,6 +2138,8 @@ export default function App() {
         bio: editBio,
         avatar_url: avatarUrl,
         cover_url: coverUrl,
+        avatar_frame: editFrame || 'none',
+        profile_music: hasMusic ? JSON.stringify(musicObj) : null,
       });
       if (error) throw error;
       setAvatarFile(null);
@@ -3523,9 +3549,9 @@ export default function App() {
                   onClick={() => {
                     setEditName(profile?.display_name || '');
                     setEditBio(profile?.bio || '');
-                    const curF = getSavedFrame(session?.user?.id);
+                    const curF = profile?.avatar_frame || getSavedFrame(session?.user?.id);
                     setEditFrame(curF || (profile?.username?.toLowerCase() === 'sawkyawzin154_e485' ? 'gear-clouds' : 'none'));
-                    const curM = getSavedMusic(session?.user?.id) || {};
+                    const curM = getProfileMusic(profile) || {};
                     setEditMusicTitle(curM.title || '');
                     setEditMusicArtist(curM.artist || '');
                     setEditMusicUrl(curM.url || '');
@@ -3537,7 +3563,7 @@ export default function App() {
                 </button>
               </div>
               <p className="text-xs text-zinc-400 mt-1">{profile?.bio || t.noBio}</p>
-              <ProfileMusicCard music={getSavedMusic(session?.user?.id)} />
+              <ProfileMusicCard music={getProfileMusic(profile)} />
 
               <div className="mt-5 grid grid-cols-3 divide-x divide-white/15 rounded-3xl liquid-glass py-3.5 text-center">
                 <div>
@@ -3693,7 +3719,7 @@ export default function App() {
               <h2 className="mt-2.5 text-lg font-bold flex items-center justify-center gap-1.5"><span>{viewingUser.display_name}</span><VerifiedBadge profile={viewingUser} className="w-4 h-4" /></h2>
               <p className="text-xs text-zinc-400">@{viewingUser.username}</p>
               <p className="text-xs text-zinc-300 mt-1.5">{viewingUser.bio || t.noBio}</p>
-              <ProfileMusicCard music={getSavedMusic(viewingUser?.id)} />
+              <ProfileMusicCard music={getProfileMusic(viewingUser)} />
               <div className="mt-4 grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-white/[0.04] border border-white/10 py-3 text-center backdrop-blur-md">
                 <div>
                   <p className="text-sm font-bold text-white">{viewingStats.followers}</p>
