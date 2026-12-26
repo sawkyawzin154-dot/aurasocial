@@ -2492,11 +2492,11 @@ export default function App() {
 
   if (!sessionChecked) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#09090b] text-zinc-100 gap-4">
-        <div className="w-16 h-16 rounded-[22px] rounded-tr-[6px] bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300 flex items-center justify-center shadow-[0_0_32px_rgba(245,158,11,0.45)] animate-pulse">
-          <Sparkles className="w-8 h-8 text-zinc-950" />
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#050507] text-zinc-100 gap-4">
+        <div className="w-24 h-24 rounded-[28px] overflow-hidden border border-indigo-400/40 shadow-[0_0_38px_rgba(79,70,229,0.45),0_0_60px_rgba(139,92,246,0.28)] animate-pulse" style={{ backgroundColor: '#eeeeee' }}>
+          <img src="/icon-512.png" alt="AuraSocial" className="w-full h-full object-cover" />
         </div>
-        <p className="text-sm font-bold tracking-wide text-amber-300">AuraSocial</p>
+        <p className="text-base font-extrabold tracking-wide bg-gradient-to-r from-white via-indigo-200 to-violet-400 bg-clip-text text-transparent">AuraSocial</p>
       </div>
     );
   }
@@ -2524,8 +2524,8 @@ export default function App() {
 
         <div className="relative z-10 w-full max-w-[390px]">
           <div className="text-center mb-6 space-y-2">
-            <div className="w-16 h-16 rounded-b-full rounded-tr-full rounded-tl-xl -rotate-45 bg-gradient-to-tr from-amber-500 via-orange-400 to-yellow-300 mx-auto flex items-center justify-center shadow-[inset_0_2px_6px_rgba(255,255,255,0.65),0_0_35px_rgba(245,158,11,0.5)] border border-white/45">
-              <Sparkles className="w-7 h-7 text-white rotate-45" />
+            <div className="w-20 h-20 rounded-[24px] overflow-hidden mx-auto border border-indigo-400/40 shadow-[0_0_30px_rgba(79,70,229,0.42),0_0_48px_rgba(139,92,246,0.25)]" style={{ backgroundColor: '#eeeeee' }}>
+              <img src="/icon-512.png" alt="AuraSocial" className="w-full h-full object-cover" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-amber-100 to-amber-400 bg-clip-text text-transparent">
               AuraSocial
