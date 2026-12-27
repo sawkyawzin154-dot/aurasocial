@@ -1646,6 +1646,12 @@ export default function App() {
           },
         });
 
+      // Trigger FCM incoming call push notification via Supabase webhook
+      supabase.from('messages').insert({
+        sender_id: session.user.id,
+        receiver_id: peer.id,
+        body: `call::ringing::${withVideo ? 'video' : 'voice'}`,
+      }).then(() => {});
       await sendOffer();
       let tries = 0;
       clearInterval(offerRetryRef.current);
@@ -3240,6 +3246,7 @@ export default function App() {
                           </div>
                         );
                       }
+                      if (m.body?.startsWith('call::ringing::')) return null;
                       const isImg = m.body?.startsWith('[img]');
                       const isVoice = m.body?.startsWith('[voice]');
                       const replyMatch = m.body?.match(/^<<reply:([^>]+)>>(.*)$/s);
