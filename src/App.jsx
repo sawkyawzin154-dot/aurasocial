@@ -2997,48 +2997,147 @@ export default function App() {
           </section>
         )}
 
-        {navTab === 'friends' && (
-          <section className="px-4 pt-5 space-y-4">
-            <h2 className="text-lg font-bold">{t.friendsTitle}</h2>
-            <input
-              type="text"
-              placeholder={t.searchCreators}
-              value={friendSearch}
-              onChange={(e) => setFriendSearch(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-amber-400"
-            />
-            {creators
-              .filter((c) => !friendSearch.trim() || c.display_name?.toLowerCase().includes(friendSearch.toLowerCase()) || c.username?.toLowerCase().includes(friendSearch.toLowerCase()))
-              .map((c) => {
-                const isFol = followingIds.has(c.id);
-                return (
-                  <div key={c.id} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-white/5 border border-white/10">
-                    <button onClick={() => openCreatorProfile(c)} className="flex items-center gap-3 min-w-0 text-left">
-                      <Avatar profile={c} size="w-10 h-10" online={onlineIds.has(c.id)} />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold truncate flex items-center gap-1"><span className="truncate">{c.display_name}</span><VerifiedBadge profile={c} className="w-3.5 h-3.5" /></p>
-                        <p className="text-xs text-zinc-400 truncate">@{c.username}</p>
-                      </div>
-                    </button>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={() => { setActiveChatUser(c); setNavTab('inbox'); }}
-                        className="px-3 py-1.5 rounded-full bg-white/10 text-xs font-semibold hover:bg-white/20"
-                      >
-                        {t.chat}
-                      </button>
-                      <button
-                        onClick={() => toggleFollow(c.id)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${isFol ? 'bg-white/10 text-zinc-200' : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'}`}
-                      >
-                        {isFol ? t.followingBtn : t.follow}
-                      </button>
+        {navTab === 'friends' && (() => {
+          const filteredCreators = creators.filter(
+            (c) =>
+              !friendSearch.trim() ||
+              c.display_name?.toLowerCase().includes(friendSearch.toLowerCase()) ||
+              c.username?.toLowerCase().includes(friendSearch.toLowerCase())
+          );
+          const orbitFriends = filteredCreators.slice(0, 8);
+          return (
+            <section className="px-4 pt-5 pb-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold flex items-center gap-2">
+                  <span>{t.friendsTitle}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-bold text-indigo-200">
+                    {filteredCreators.length}
+                  </span>
+                </h2>
+              </div>
+
+              <input
+                type="text"
+                placeholder={t.searchCreators}
+                value={friendSearch}
+                onChange={(e) => setFriendSearch(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-2xl bg-white/[0.06] border border-white/12 text-sm focus:outline-none focus:border-indigo-400/70"
+              />
+
+              {/* Aura Planet Orbit Radar */}
+              {!friendSearch.trim() && orbitFriends.length > 0 && (
+                <div className="relative w-full h-[270px] rounded-[28px] overflow-hidden border border-indigo-400/25 bg-[radial-gradient(circle_at_50%_50%,rgba(79,70,229,0.22)_0%,rgba(15,15,26,0.94)_58%,#06060b_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
+                  {/* Concentric glowing orbit rings */}
+                  <div className="aura-orbit-ring pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[132px] h-[132px] rounded-full border border-indigo-400/35" />
+                  <div className="aura-orbit-ring pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[224px] h-[224px] rounded-full border border-violet-400/25" style={{ animationDelay: '1.2s' }} />
+
+                  {/* Center User (You) */}
+                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center">
+                    <div className="p-[2px] rounded-full shadow-[0_0_24px_rgba(99,102,241,0.65)]">
+                      <Avatar profile={profile} size="w-12 h-12 ring-2 ring-indigo-400/70" />
                     </div>
+                    <span className="mt-1 px-2 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-300/30 text-[9px] font-bold text-indigo-100">
+                      You
+                    </span>
                   </div>
-                );
-              })}
-          </section>
-        )}
+
+                  {/* Orbiting Friends */}
+                  {orbitFriends.map((c, idx) => {
+                    const isInner = idx < 3;
+                    const groupCount = isInner ? Math.min(3, orbitFriends.length) : Math.max(1, orbitFriends.length - 3);
+                    const groupIdx = isInner ? idx : idx - 3;
+                    const baseAngle = isInner ? -Math.PI / 2 : -Math.PI / 3;
+                    const angle = baseAngle + (groupIdx * 2 * Math.PI) / groupCount;
+                    const rx = isInner ? 68 : 114;
+                    const ry = isInner ? 62 : 96;
+                    const xPct = 50 + (rx * Math.cos(angle) / 185) * 50;
+                    const yPct = 50 + (ry * Math.sin(angle) / 135) * 50;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => { vibrateTap(10); openCreatorProfile(c); }}
+                        style={{
+                          left: `${Math.max(13, Math.min(87, xPct))}%`,
+                          top: `${Math.max(18, Math.min(82, yPct))}%`,
+                          animationDelay: `${idx * 0.45}s`,
+                        }}
+                        className="aura-orbit-node absolute z-10 flex flex-col items-center group"
+                      >
+                        <Avatar profile={c} size={isInner ? 'w-10 h-10 ring-2 ring-[#07070c]' : 'w-9 h-9 ring-2 ring-[#07070c]'} online={onlineIds.has(c.id)} />
+                        <span className="mt-0.5 px-1.5 py-[1px] rounded-full bg-black/70 border border-white/15 text-[9px] font-semibold text-zinc-100 max-w-[66px] truncate group-hover:border-indigo-400">
+                          {c.display_name || c.username}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <span className="pointer-events-none absolute top-2.5 left-3.5 text-[10px] font-bold tracking-wider uppercase text-indigo-200/75">
+                    Aura Orbit
+                  </span>
+                </div>
+              )}
+
+              {/* 2-Column Cover Card Grid */}
+              <div className="grid grid-cols-2 gap-3">
+                {filteredCreators.map((c) => {
+                  const isFol = followingIds.has(c.id);
+                  return (
+                    <div
+                      key={c.id}
+                      className="rounded-[22px] overflow-hidden bg-white/[0.05] border border-white/12 flex flex-col shadow-[0_10px_28px_rgba(0,0,0,0.4)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openCreatorProfile(c)}
+                        className="relative h-16 w-full bg-gradient-to-br from-indigo-600/45 via-violet-500/30 to-zinc-900 overflow-hidden shrink-0"
+                      >
+                        {c.cover_url && (
+                          <img src={c.cover_url} alt="" className="w-full h-full object-cover opacity-85" />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#111118]/90" />
+                      </button>
+
+                      <div className="px-3 pb-3 -mt-6 flex flex-col items-center text-center flex-1 relative z-10">
+                        <button type="button" onClick={() => openCreatorProfile(c)} className="shrink-0">
+                          <Avatar profile={c} size="w-12 h-12 ring-2 ring-[#111118]" online={onlineIds.has(c.id)} />
+                        </button>
+                        <button type="button" onClick={() => openCreatorProfile(c)} className="mt-1.5 w-full min-w-0">
+                          <p className="text-xs font-bold text-white truncate flex items-center justify-center gap-1">
+                            <span className="truncate">{c.display_name}</span>
+                            <VerifiedBadge profile={c} className="w-3 h-3" />
+                          </p>
+                          <p className="text-[10px] text-zinc-400 truncate">@{c.username}</p>
+                        </button>
+
+                        <div className="mt-2.5 w-full flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => { setActiveChatUser(c); setNavTab('inbox'); }}
+                            className="flex-1 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-zinc-100 transition"
+                          >
+                            {t.chat}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleFollow(c.id)}
+                            className={`flex-1 py-1.5 rounded-full text-[10px] font-semibold transition ${
+                              isFol
+                                ? 'bg-white/10 text-zinc-200 border border-white/10'
+                                : 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-[0_0_12px_rgba(99,102,241,0.4)]'
+                            }`}
+                          >
+                            {isFol ? t.followingBtn : t.follow}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })()}
 
         {navTab === 'inbox' && (
           <section className={activeChatUser ? '' : 'px-4 pt-5 space-y-4'}>
