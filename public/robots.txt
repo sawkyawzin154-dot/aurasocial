@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://aurasocial-two.vercel.app/sitemap.xml
